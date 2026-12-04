@@ -228,11 +228,14 @@ install_addon() {
 # Usage: start NAME COMMAND... Runs the command in the background with its own temp
 # dir, log and status file, so downloads overlap.
 pending=
+group=
+last_group=
 start() {
     name=$1
     shift
     mkdir "$tmp/$name"
     printf 'busy checking\n' >"$tmp/$name.status"
+    printf '%s\n' "$group" >"$tmp/$name.group"
     # Job control only while starting the job, so it gets its own process group for cleanup
     # to kill. Left on, foreground commands would take Ctrl-C away from this script.
     set -m
@@ -254,6 +257,13 @@ update() {
 report() {
     name=$1
     read -r state text <"$tmp/$name.status"
+    read -r group_name <"$tmp/$name.group"
+    # A heading before the first row of each group; piped, only once a row is printed.
+    if [ "$group_name" != "$last_group" ] && { [ "$tty" -eq 1 ] || [ "$state" != ok ]; }; then
+        last_group=$group_name
+        [ "$tty" -eq 0 ] || printf '\r\033[K'
+        say 1 "$group_name"
+    fi
     mark_color=
     case "$state" in
         # Green check, gray text: done, but nothing changed.
@@ -381,57 +391,15 @@ install_own_addon() {
     fi
 }
 
-# --test: every job is simulated, with random delays and outcomes (about 1 in 10 fails),
-# so the progress line, rows and summary can be checked without the network, the game
-# or touching any files. Combine with --check to simulate a check.
-if [ "$simulate" -eq 1 ]; then
-    # Prints a random number from 0 to 65535.
-    roll() { od -An -N2 -tu2 /dev/urandom | tr -d ' '; }
-    # Usage: simulate_job NAME
-    simulate_job() {
-        r=$(roll)
-        sleep "0.$((r % 9 + 1))"
-        case $((r % 10)) in
-            0) fail 'simulated failure' ;;
-            1 | 2) outcome=updated ;;
-            3) outcome=new ;;
-            *)
-                status ok "1.0.$((r % 7))"
-                return 0
-                ;;
-        esac
-        if [ "$check" -eq 1 ]; then
-            status available "1.0.0 -> $1-1.1.0.zip"
-            return 0
-        fi
-        status busy "downloading $1-1.1.0.zip"
-        # Voice packs are the slow downloads in a real run.
-        case "$1" in
-            Spoken*Audio*) sleep "$((r % 3 + 2)).$((r % 10))" ;;
-            *) sleep "0.$((r % 9 + 1))" ;;
-        esac
-        status busy 'installing 1.1.0'
-        sleep 0.3
-        if [ "$outcome" = new ]; then
-            status new 1.1.0
-        else
-            status updated '1.0.0 -> 1.1.0'
-        fi
-    }
-    install_addon() { simulate_job "$1"; }
-    install_own_addon() { simulate_job "$1"; }
-    tmp=$(mktemp -d)
-else
-    for tool in curl jq unzip; do
-        command -v "$tool" >/dev/null 2>&1 || fail "Required command not found: $tool"
-    done
+for tool in curl jq unzip; do
+    command -v "$tool" >/dev/null 2>&1 || fail "Required command not found: $tool"
+done
 
-    find_forever
-    addons_dir=$forever/Interface/AddOns
-    # Keep downloads next to AddOns so installing is a rename, not a multi-GB copy.
-    mkdir -p "$addons_dir"
-    tmp=$(mktemp -d "$addons_dir/../.wow.XXXXXX")
-fi
+find_forever
+addons_dir=$forever/Interface/AddOns
+# Keep downloads next to AddOns so installing is a rename, not a multi-GB copy.
+mkdir -p "$addons_dir"
+tmp=$(mktemp -d "$addons_dir/../.wow.XXXXXX")
 tty=0
 [ ! -t 1 ] || tty=1
 trap cleanup 0
@@ -440,6 +408,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
 
+group=CurseForge
 update Auctionator 6124
 update Baganator 914482
 update BetterBlizzFrames 940950 BetterBlizzFrames_Camelot.toc
@@ -457,9 +426,11 @@ update ForeverFishing 1708816
 update ForeverLootSparkles 1729017
 # Herbs & Ores: restores the herb/ore/quest-object sparkles ForeverLootSparkles 2.0 dropped.
 update ForeverLootSparkles_Coloring 1788216
+update ForeverQuestMark 1702963
 update ForeverQuestTint 1703732
 update GlowingBars 1754997
 update HDRTuner 1701739
+update LayerSwap 1710286
 update OpenMap 1735937
 # Leveling guides with a waypoint arrow; ships ~28 Polestar_* folders.
 update Polestar 1744437
@@ -476,6 +447,7 @@ update SpokenReadablesAudio 1701520
 # Baganator does nothing without Syndicator.
 update Syndicator 988370
 update WhatsTraining 324944
+group=Local
 start Drawer install_own_addon Drawer
 start Lush install_own_addon Lush
 start Soulbound install_own_addon Soulbound
@@ -502,7 +474,7 @@ fi
 say "$color" "$summary"
 if [ "$changed" -gt 0 ] && [ "$check" -eq 1 ]; then
     say 33 'Run wow addons to install'
-elif [ "$changed" -gt 0 ] && [ "$simulate" -eq 0 ] && pgrep -fi '_forever_.*\.exe' >/dev/null; then
+elif [ "$changed" -gt 0 ] && pgrep -fi '_forever_.*\.exe' >/dev/null; then
     say 33 'WoW Forever is running; /reload in game to load updated addons'
 fi
 [ "$failed" -eq 0 ]

@@ -16,6 +16,11 @@ hl.config({
     rounding = 1,
     rounding_power = 4,
   },
+  render = {
+    -- Omarchy now defaults this to 1. Scanout skips the edid colour transform,
+    -- which oversaturates fullscreen games (WoW) on this setup.
+    direct_scanout = 0,
+  },
 })
 
 -- Scrolling columns are Omarchy's column_width (just under half) so a third

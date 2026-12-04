@@ -156,58 +156,75 @@ end, { locked = true })
 -- Windows: cycling and minimizing
 ---------------------------------------------------------------------------
 
-local function cycle_window(forward)
-  hl.dispatch(hl.dsp.window.cycle_next({ next = forward }))
+-- Raising fullscreen alone leaves floating windows allowed above it.
+local function raise_active()
   local active = hl.get_active_window()
   if not active then return end
 
-  local workspace = active.workspace
-  -- Raising fullscreen alone leaves floating windows allowed above it.
-  if workspace and active.fullscreen ~= 0 then
-    for _, window in ipairs(workspace:get_windows()) do
-      local other_floating = window.floating and window.address ~= active.address
-      if other_floating and not window.pinned then
+  if active.fullscreen ~= 0 then
+    for _, window in ipairs(active.workspace:get_windows()) do
+      if window.floating and window.address ~= active.address and not window.pinned then
         hl.dispatch(hl.dsp.window.alter_zorder({ mode = "bottom", window = window }))
       end
     end
   end
-
   hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = active }))
 end
 
-o.rebind("SUPER + TAB", "Next window in active workspace", function() cycle_window(true) end)
-o.rebind("SUPER + SHIFT + TAB", "Previous window in active workspace", function() cycle_window(false) end)
+-- Focus history by address, most recent first. Hyprland keeps one too, but
+-- re-fitting the scrolling view briefly focuses other windows (toggle_wide_column
+-- below, and polyfill-scrolling.lua's "move"), and those land in it. Here a focus
+-- counts only once it has held for 100ms.
+local recent = {}
 
--- Floating workspaces keep Omarchy's dock minimize; workspace-modes.lua tags
--- their windows. Tiled workspaces have no dock, so SUPER+M toggles one window
--- in and out of a stash of its own.
-local function on_floating_workspace(window)
-  for _, tag in ipairs(window and window.tags or {}) do
-    if tag:find("^omarchy%-floating%-workspace") then return true end
+-- A config reload starts over; pick up where Hyprland's history is.
+local open_windows = hl.get_windows()
+table.sort(open_windows, function(a, b) return a.focus_history_id < b.focus_history_id end)
+for _, window in ipairs(open_windows) do table.insert(recent, window.address) end
+
+local function forget(address)
+  for i, known in ipairs(recent) do
+    if known == address then
+      table.remove(recent, i)
+      return
+    end
   end
-  return false
 end
 
-o.rebind("SUPER + M", "Minimize window", function()
-  if on_floating_workspace(hl.get_active_window()) then
-    hl.exec_cmd("omarchy-hyprland-window-minimize")
-    return
-  end
-
-  local stash = hl.get_workspace("special:stash")
-  if stash then
-    hl.dispatch(hl.dsp.window.move({ workspace = hl.get_active_workspace(), window = stash.last_window }))
-  else
-    hl.dispatch(hl.dsp.window.move({ workspace = "special:stash", follow = false }))
-  end
+hl.on("window.active", function()
+  hl.timer(function()
+    local active = hl.get_active_window()
+    if not active or recent[1] == active.address then return end
+    forget(active.address)
+    table.insert(recent, 1, active.address)
+  end, { timeout = 100, type = "oneshot" })
+end)
+hl.on("window.destroy", function(window)
+  if window then forget(window.address) end
 end)
 
----------------------------------------------------------------------------
--- Workspaces
----------------------------------------------------------------------------
+-- Focuses the most recent window other than the active one that accepts(window) allows.
+local function focus_recent(accepts)
+  local active = hl.get_active_window()
+  for _, address in ipairs(recent) do
+    local window = hl.get_window("address:" .. address)
+    local other = window and not (active and window.address == active.address)
+    if other and window.workspace and accepts(window) then
+      hl.dispatch(hl.dsp.focus({ window = "address:" .. address }))
+      raise_active()
+      return
+    end
+  end
+end
 
-o.rebind("ALT + TAB", "Next workspace", hl.dsp.focus({ workspace = "m+1" }))
-o.rebind("ALT + SHIFT + TAB", "Previous workspace", hl.dsp.focus({ workspace = "m-1" }))
+o.rebind("ALT + TAB", "Last window in active workspace", function()
+  local workspace = hl.get_active_workspace()
+  if not workspace then return end
+  focus_recent(function(window) return window.workspace.id == workspace.id end)
+end)
+o.rebind("SUPER + TAB", "Last window outside special workspaces", function()
+  focus_recent(function(window) return not window.workspace.special end)
+end)
 
 ---------------------------------------------------------------------------
 -- Layout: tiling / scrolling
@@ -217,7 +234,9 @@ o.rebind("SUPER + Home", "Rebalance window split", hl.dsp.layout("splitratio 1.0
 
 -- Toggles the column to 0.9 wide so a neighbour peeks in from the edge; alone,
 -- fullscreen_on_one_column draws it full. looknfeel.lua's auto-sizing leaves
--- columns of 0.9 or wider alone, so this sticks. Toggling back restores the width it had before.
+-- columns of 0.9 or wider alone, so this sticks. Widening centers the column so the
+-- neighbours peek in evenly, without scrolling past either end of the tape.
+-- Toggling back restores the width it had before.
 local WIDE = 0.9
 local width_before_widen = {} -- by stable_id: addresses get reused
 
@@ -226,6 +245,9 @@ local function toggle_wide_column()
   local column = active and active.layout and active.layout.column
   if not column then return end
 
+  -- The view is re-fitted by focusing another window and then this one again
+  -- (refocusing the active window is a no-op).
+  local away
   -- Widths are 32-bit floats, so 0.9 reads back as 0.8999999762.
   if column.width > WIDE - 0.01 then
     local previous = width_before_widen[active.stable_id] or hl.get_config("scrolling.column_width")
@@ -234,15 +256,27 @@ local function toggle_wide_column()
     -- Shrinking doesn't pull the view back, so empty space would be left. Focusing
     -- the first column scrolls to the start; refocusing this one then scrolls just
     -- far enough to show it.
-    local first = active
+    away = active
     for _, window in ipairs(active.workspace:get_windows()) do
-      if not window.floating and window.at.x < first.at.x then first = window end
+      if not window.floating and window.at.x < away.at.x then away = window end
     end
-    hl.dispatch(hl.dsp.focus({ window = "address:" .. first.address }))
-    hl.dispatch(hl.dsp.focus({ window = "address:" .. active.address }))
   else
     width_before_widen[active.stable_id] = column.width
     hl.dispatch(hl.dsp.layout("colresize " .. WIDE))
+    -- Any other column will do: refocusing this one re-fits the view through
+    -- focus_fit_method (clamped center, which polyfill-scrolling.lua supplies
+    -- before Hyprland 0.58).
+    for _, window in ipairs(active.workspace:get_windows()) do
+      if not window.floating and window.address ~= active.address then
+        away = window
+        break
+      end
+    end
+  end
+
+  if away then
+    hl.dispatch(hl.dsp.focus({ window = "address:" .. away.address }))
+    hl.dispatch(hl.dsp.focus({ window = "address:" .. active.address }))
   end
 end
 

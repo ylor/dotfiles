@@ -104,9 +104,6 @@ end
 -- Greys a row out, and keeps it in step with the checkbox, while Lush is switched off.
 local function DependOnEnabled(row, enabledRow)
     row:SetParentInitializer(enabledRow, Active)
-    -- Blizzard indents a row and shrinks its label when its parent is on the same page; this
-    -- keeps the greying but not the indent.
-    function row:IsParentInitializerInLayout() return false end
 end
 
 local function RegisterOptions()

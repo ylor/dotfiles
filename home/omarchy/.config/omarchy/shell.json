@@ -4,9 +4,9 @@
     "layout": {
       "center": [
         {
-          "id": "omarchy.clock",
           "format": "dddd h:mm AP",
           "formatAlt": "d MMMM 'W'ww yyyy",
+          "id": "omarchy.clock",
           "verticalFormat": "HH\n—\nmm"
         }
       ],
@@ -90,6 +90,7 @@
     "position": "top"
   },
   "dock": {
+    "background": "auto",
     "pinned": [
       "folio",
       "chromium",
@@ -99,7 +100,8 @@
       "X",
       "YouTube"
     ],
-    "position": "bottom"
+    "position": "bottom",
+    "visibility": "hidden"
   },
   "idle": {
     "lock": 900,
