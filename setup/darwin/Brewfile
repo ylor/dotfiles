@@ -16,6 +16,8 @@ if mode == "full"
   cask "betterdisplay"
   brew "dockutil"
   cask "hammerspoon"
+  brew "rex"
+  cask "rex-app"
   cask "trex"
   cask "virtualbuddy"
 end
