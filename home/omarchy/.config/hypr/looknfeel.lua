@@ -12,6 +12,10 @@ hl.config({
     -- workspace it was launched from, even if you've switched away since.
     initial_workspace_tracking = 1,
   },
+  scrolling = {
+    -- A lone column keeps its width (3:2, set below) instead of filling the screen.
+    fullscreen_on_one_column = false,
+  },
   decoration = {
     rounding = 1,
     rounding_power = 4,
@@ -25,9 +29,9 @@ hl.config({
 
 -- Scrolling columns are Omarchy's column_width (just under half) so a third
 -- window peeks in from the edge. With exactly two there is nothing to peek, so
--- they fill the screen instead. A column the user widened to 0.9 or more is left
--- alone. Its stored width is the user's, unlike a lone column that
--- fullscreen_on_one_column only draws full.
+-- they fill the screen instead. A lone column is sized to 3:2 and centred
+-- (fullscreen_on_one_column is off), like dwindle's single_window_aspect_ratio.
+-- A column the user widened to 0.9 or more is left alone.
 local function auto_sized_count()
   local workspace = hl.get_active_workspace()
   if not workspace or workspace.tiled_layout ~= "scrolling" then return 0 end
@@ -45,9 +49,21 @@ local function auto_sized_count()
   return tiled
 end
 
-local function fill_two_columns()
-  if auto_sized_count() == 2 then
+local LONE_ASPECT = 3 / 2
+
+local function lone_width()
+  local monitor = hl.get_active_monitor()
+  if not monitor or monitor.width == 0 then return nil end
+  return math.min(LONE_ASPECT * monitor.height / monitor.width, 0.88)
+end
+
+local function fit_columns()
+  local count = auto_sized_count()
+  if count == 2 then
     hl.dispatch(hl.dsp.layout("fit visible"))
+  elseif count == 1 then
+    local width = lone_width()
+    if width then hl.dispatch(hl.dsp.layout(string.format("colresize %.3f", width))) end
   end
 end
 
@@ -59,6 +75,7 @@ hl.on("window.open_early", function()
     hl.dispatch(hl.dsp.layout("colresize all " .. hl.get_config("scrolling.column_width")))
   end
 end)
-hl.on("window.open", fill_two_columns)
-hl.on("window.destroy", fill_two_columns)
-hl.on("window.move_to_workspace", fill_two_columns)
+hl.on("window.open", fit_columns)
+hl.on("window.destroy", fit_columns)
+hl.on("window.move_to_workspace", fit_columns)
+hl.on("workspace.active", fit_columns)
