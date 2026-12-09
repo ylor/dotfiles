@@ -6,7 +6,6 @@ brew "fzf"
 brew "git"
 brew "gum"
 brew "ripgrep"
-brew "yazi"
 brew "zoxide"
 
 mode = ENV.fetch("DOTFILES_PROFILE", "full")
@@ -17,6 +16,5 @@ if mode == "full"
   brew "dockutil"
   cask "hammerspoon"
   cask "rex-app"
-  cask "trex"
   cask "virtualbuddy"
 end
