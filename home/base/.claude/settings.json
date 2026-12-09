@@ -46,6 +46,7 @@
   "tui": "fullscreen",
   "theme": "dark-ansi",
   "autoCompactEnabled": false,
+  "verbose": false,
   "remoteControlAtStartup": true,
   "agentPushNotifEnabled": true
 }
