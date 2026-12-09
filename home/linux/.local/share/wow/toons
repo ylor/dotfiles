@@ -13,4 +13,4 @@ find_forever
 names=$(find "$forever/WTF/Account" -mindepth 3 -maxdepth 3 -type d ! -name SavedVariables \
     -printf '%f\n' | tr '-' ' ' | sort -fu)
 printf '%s\n' "$names"
-printf '%s' "$names" | wl-copy
+printf '%s' "$names" | wl-copy >/dev/null 2>&1

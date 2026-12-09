@@ -232,6 +232,10 @@ end)
 
 o.rebind("SUPER + Home", "Rebalance window split", hl.dsp.layout("splitratio 1.0 exact"))
 
+-- Swap columns, not windows: Omarchy's window swap makes each take the other's width.
+o.rebind("SUPER + SHIFT + LEFT", "Move column left", hl.dsp.layout("swapcol l"))
+o.rebind("SUPER + SHIFT + RIGHT", "Move column right", hl.dsp.layout("swapcol r"))
+
 -- Toggles the column to 0.9 wide so a neighbour peeks in from the edge; alone,
 -- fullscreen_on_one_column draws it full. looknfeel.lua's auto-sizing leaves
 -- columns of 0.9 or wider alone, so this sticks. Widening centers the column so the
@@ -281,3 +285,25 @@ local function toggle_wide_column()
 end
 
 o.bind("SUPER + SHIFT + F", "Toggle wide column", toggle_wide_column)
+
+-- Omarchy's SUPER -/= resize the window, which in the scrolling layout freezes the
+-- view and stops the column at the screen's right edge, so a column that doesn't
+-- start at the left edge can't reach full width. colresize allows widths up to 1.0
+-- and scrolls the view to fit. Other layouts keep Omarchy's pixel resize.
+local function resize_column(fraction, pixels)
+  return function()
+    local active = hl.get_active_window()
+    if active and active.layout and active.layout.column then
+      hl.dispatch(hl.dsp.layout(string.format("colresize %+.3f", fraction)))
+    else
+      hl.dispatch(hl.dsp.window.resize({ x = pixels, y = 0, relative = true }))
+    end
+  end
+end
+
+o.rebind("SUPER + code:20", "Narrow column", resize_column(-0.1, -100))
+o.rebind("SUPER + code:21", "Widen column", resize_column(0.1, 100))
+o.rebind("SUPER + ALT + code:20", "Narrow column a little", resize_column(-0.025, -25))
+o.rebind("SUPER + ALT + code:21", "Widen column a little", resize_column(0.025, 25))
+o.rebind("SUPER + CTRL + code:20", "Narrow column a lot", resize_column(-0.3, -300))
+o.rebind("SUPER + CTRL + code:21", "Widen column a lot", resize_column(0.3, 300))

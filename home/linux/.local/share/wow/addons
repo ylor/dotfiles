@@ -421,8 +421,8 @@ update DBM-Party-Forever 314994 DBM-Party-Forever.toc '' DBM-
 # draws a selection border that can't be turned off.
 update DialogKey_Numy 1098587
 update DoesItDie 1709161
-update ForeverDungeonJournal 1707971
 update ForeverFishing 1708816
+update ForeverLevelingBiS 1719370
 update ForeverLootSparkles 1729017
 # Herbs & Ores: restores the herb/ore/quest-object sparkles ForeverLootSparkles 2.0 dropped.
 update ForeverLootSparkles_Coloring 1788216
@@ -430,7 +430,6 @@ update ForeverQuestMark 1702963
 update ForeverQuestTint 1703732
 update GlowingBars 1754997
 update HDRTuner 1701739
-update LayerSwap 1710286
 update OpenMap 1735937
 # Leveling guides with a waypoint arrow; ships ~28 Polestar_* folders.
 update Polestar 1744437
