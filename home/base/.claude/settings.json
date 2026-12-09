@@ -24,8 +24,6 @@
     ]
   },
   "enabledPlugins": {
-    "code-review@claude-plugins-official": false,
-    "frontend-design@claude-plugins-official": false,
     "frontend-design@anthropic-plugin-directory": true,
     "superpowers@anthropic-plugin-directory": true
   },
@@ -35,8 +33,8 @@
   "awaySummaryEnabled": false,
   "tui": "fullscreen",
   "theme": "dark-ansi",
-  "autoCompactEnabled": false,
   "verbose": false,
+  "autoCompactEnabled": false,
   "remoteControlAtStartup": true,
   "agentPushNotifEnabled": true
 }
