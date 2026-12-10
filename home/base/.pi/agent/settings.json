@@ -1,14 +1,13 @@
 {
-  "lastChangelogVersion": "1.6.0",
+  "lastChangelogVersion": "1.9.0",
   "defaultModel": "~deepseek/deepseek-flash-latest",
   "defaultProvider": "openrouter",
   "defaultTools": [
     "+codemode"
   ],
-  "showCacheMissNotices": true,
   "packages": [
-    "git:github.com/ttttmr/pi-web-search",
-    "https://github.com/earendil-works/pi-claude-code"
+    "https://github.com/earendil-works/pi-claude-code",
+    "npm:pi-web-search"
   ],
   "enabledModels": [
     "claude-code/claude-opus-5-5",
@@ -27,5 +26,14 @@
   "extensionChangelogVersions": {
     "{\"source\":\"npm:@gotgenes/pi-anthropic-auth\",\"scope\":\"user\"}": "3.4.4"
   },
-  "collapseChangelog": true
+  "collapseChangelog": true,
+  "notices": {
+    "cacheMisses": true,
+    "cacheWarming": true,
+    "compactionCosts": true,
+    "reasoningDrops": true
+  },
+  "extensions": [
+    "!extensions/omarchy/**"
+  ]
 }

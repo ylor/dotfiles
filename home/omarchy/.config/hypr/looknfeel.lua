@@ -32,7 +32,33 @@ hl.config({
 -- they fill the screen instead. A lone column is sized to 3:2 and centred
 -- (fullscreen_on_one_column is off), like dwindle's single_window_aspect_ratio.
 -- A column the user widened to 0.9 or more is left alone.
+local function tiled_count(workspace)
+  local tiled = 0
+  for _, window in ipairs(workspace:get_windows()) do
+    if not window.floating then tiled = tiled + 1 end
+  end
+  return tiled
+end
+
+-- fullscreen_on_one_column is off for every scrolling workspace, special ones
+-- included, so a lone window there (qconsole, scratchpad) is given the full
+-- column it used to be drawn at. colresize acts on the focused window.
+local function fill_lone_special()
+  local active = hl.get_active_window()
+  local workspace = active and active.workspace
+  if not workspace or not workspace.special or active.floating then return false end
+  if workspace.tiled_layout == "scrolling" and tiled_count(workspace) == 1 then
+    hl.dispatch(hl.dsp.layout("colresize 1.0"))
+  end
+  return true
+end
+
 local function auto_sized_count()
+  -- Special workspaces keep their own sizing (fill_lone_special).
+  if hl.get_active_special_workspace() then return 0 end
+  local active = hl.get_active_window()
+  if active and active.workspace and active.workspace.special then return 0 end
+
   local workspace = hl.get_active_workspace()
   if not workspace or workspace.tiled_layout ~= "scrolling" then return 0 end
 
@@ -58,6 +84,7 @@ local function lone_width()
 end
 
 local function fit_columns()
+  if fill_lone_special() then return end
   local count = auto_sized_count()
   if count == 2 then
     hl.dispatch(hl.dsp.layout("fit visible"))
