@@ -1,5 +1,5 @@
-if command -q claude
-    abbr c claude
-    abbr cc claude
-    abbr cr claude --resume
-end
+command -q claude || return
+
+abbr c claude
+abbr cc claude
+abbr cr claude --resume

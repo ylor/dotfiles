@@ -1,15 +1,13 @@
 function cdf
-    set -l class (hyprctl clients -j | jq -r '
-        map(select(.class == "io.github.lgse.Strata" or .class == "com.thisisgm.flea"))
-        | min_by(.focusHistoryID).class')
+    set -l client (hyprctl clients -j | jq -r '
+        map(select(.class == "folio" or .class == "com.thisisgm.flea"))
+        | min_by(.focusHistoryID) // empty
+        | "\(.class) \(.pid)"' | string split ' ')
 
-    switch $class
-        case io.github.lgse.Strata
-            # strata has no location on D-Bus, but rewrites its tab session on every navigation
-            set -l session ~/.config/strata/tabs.toml
-            set -l active (string match -rg '^active = (\d+)' <$session)
-            set -l tabs (string match -rg '^value = "(.*)"' <$session)
-            cd $tabs[(math $active + 1)]
+    switch $client[1]
+        case folio
+            # folio runs every window in one process and chdirs to the folder of the focused one
+            cd (path resolve /proc/$client[2]/cwd)
         case com.thisisgm.flea
             cd (flea --ui-state | jq -r .lastPath)
         case '*'

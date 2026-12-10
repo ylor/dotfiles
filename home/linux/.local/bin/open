@@ -1,0 +1,8 @@
+#!/bin/sh
+# macOS-style `open`: xdg-open takes one file or URL, so open each argument in turn.
+set -eu
+
+[ "$#" -gt 0 ] || set -- .
+for target in "$@"; do
+    xdg-open "$target"
+done

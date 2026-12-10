@@ -1,3 +1,3 @@
-if command -q fd # https://github.com/sharkdp/fd - modern find
-    alias fd="fd --hidden"
-end
+command -q fd || return # https://github.com/sharkdp/fd - modern find
+
+alias fd="fd --hidden"

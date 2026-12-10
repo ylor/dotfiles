@@ -1,4 +1,2 @@
-if status --is-interactive
-    abbr o omarchy
-    alias opr 'omarchy pkg'
-end
+status is-interactive || return
+alias opr 'omarchy pkg'

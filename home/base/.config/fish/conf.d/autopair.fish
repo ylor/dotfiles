@@ -1,3 +1,4 @@
+# https://github.com/jorgebucaran/autopair.fish
 status is-interactive || exit
 
 set --global autopair_left "(" "[" "{" '"' "'"

@@ -1,7 +1,7 @@
 {
   "lastChangelogVersion": "1.9.0",
-  "defaultModel": "~deepseek/deepseek-flash-latest",
-  "defaultProvider": "openrouter",
+  "defaultModel": "claude-opus-5-5",
+  "defaultProvider": "claude-code",
   "defaultTools": [
     "+codemode"
   ],
@@ -18,7 +18,7 @@
     "anthropicExtraUsage": false
   },
   "hideThinkingBlock": true,
-  "quietStartup": false,
+  "quietStartup": "header",
   "modelThinkingLevels": {
     "anthropic/claude-sonnet-5-5": "medium",
     "anthropic/claude-opus-5-5": "medium"

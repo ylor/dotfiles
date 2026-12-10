@@ -1,5 +1,8 @@
 import { Box } from "@earendil-works/pi-tui";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { readFile } from "node:fs/promises";
+import { homedir } from "node:os";
+import { join } from "node:path";
 
 const COMMAND = "usage";
 const ENTRY_TYPE = "usage";
@@ -21,6 +24,8 @@ type UsageEntry = {
 type Provider = {
 	name: string;
 	load: (token: string) => Promise<UsageSection[]>;
+	// Defaults to the API key pi resolves for the provider.
+	token?: (pi: ExtensionAPI, ctx: ExtensionContext) => Promise<string | undefined>;
 };
 
 type AnthropicWindow = { utilization?: number | null; resets_at?: string | null } | null;
@@ -79,8 +84,47 @@ async function loadOpenRouter(token: string): Promise<UsageSection[]> {
 	return [{ title: "Credits", detail: `$${left.toFixed(2)} left` }];
 }
 
+// The claude-code provider hands pi a placeholder key; the real OAuth token is
+// owned by the Claude Code CLI. Read it from there, renewing it when it is stale.
+const CLAUDE_RENEW_MARGIN_MS = 60_000;
+
+async function readClaudeCodeOAuth(pi: ExtensionAPI): Promise<{ accessToken?: string; expiresAt?: number } | undefined> {
+	const configDir =
+		process.env.PI_CLAUDE_CODE_CONFIG_DIR || process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude");
+	let raw: string | undefined;
+	try {
+		raw = await readFile(join(configDir, ".credentials.json"), "utf8");
+	} catch {
+		if (process.platform === "darwin") {
+			const result = await pi.exec("security", ["find-generic-password", "-s", "Claude Code-credentials", "-w"], {
+				timeout: 10_000,
+			});
+			if (result.code === 0) raw = result.stdout.trim();
+		}
+	}
+	if (!raw) return undefined;
+	try {
+		return JSON.parse(raw).claudeAiOauth;
+	} catch {
+		return undefined;
+	}
+}
+
+async function claudeCodeToken(pi: ExtensionAPI): Promise<string | undefined> {
+	let oauth = await readClaudeCodeOAuth(pi);
+	if (!oauth?.accessToken || Number(oauth.expiresAt ?? 0) < Date.now() + CLAUDE_RENEW_MARGIN_MS) {
+		// `claude auth status` refreshes the stored token without a model request.
+		const claude = process.env.PI_CLAUDE_CODE_COMMAND || "claude";
+		await pi.exec(claude, ["auth", "status"], { timeout: 30_000 });
+		oauth = await readClaudeCodeOAuth(pi);
+	}
+	if (!oauth?.accessToken) throw new Error("No Claude Code login found. Run `claude auth login`.");
+	return oauth.accessToken;
+}
+
 const PROVIDERS: Record<string, Provider> = {
 	anthropic: { name: "Anthropic", load: loadAnthropic },
+	"claude-code": { name: "Claude Code", load: loadAnthropic, token: (pi) => claudeCodeToken(pi) },
 	openrouter: { name: "OpenRouter", load: loadOpenRouter },
 };
 
@@ -140,7 +184,7 @@ function formatEntry(entry: UsageEntry, width: number, bold: (text: string) => s
 async function showUsage(pi: ExtensionAPI, ctx: ExtensionContext): Promise<void> {
 	const provider = PROVIDERS[ctx.model?.provider ?? ""];
 	if (!provider) {
-		ctx.ui.notify("/usage is only available with Anthropic or OpenRouter models.", "error");
+		ctx.ui.notify("/usage is only available with Anthropic, Claude Code, or OpenRouter models.", "error");
 		return;
 	}
 
@@ -148,7 +192,9 @@ async function showUsage(pi: ExtensionAPI, ctx: ExtensionContext): Promise<void>
 	ctx.ui.setWorkingVisible(true);
 
 	try {
-		const token = await ctx.modelRegistry.getApiKeyForProvider(ctx.model?.provider ?? "");
+		const token = provider.token
+			? await provider.token(pi, ctx)
+			: await ctx.modelRegistry.getApiKeyForProvider(ctx.model?.provider ?? "");
 		if (!token) throw new Error("No credentials configured.");
 		const sections = await provider.load(token);
 		pi.appendEntry<UsageEntry>(ENTRY_TYPE, { fetchedAt: Date.now(), sections });

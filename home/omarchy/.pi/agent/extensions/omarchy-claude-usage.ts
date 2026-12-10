@@ -7,7 +7,8 @@ import { join } from "node:path";
 // The panel reads limits with the Claude Code CLI's token, which lapses when
 // only pi is used. `claude auth status` renews it without a model request.
 
-const CREDENTIALS = join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude"), ".credentials.json");
+const CONFIG_DIR = process.env.PI_CLAUDE_CODE_CONFIG_DIR || process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude");
+const CREDENTIALS = join(CONFIG_DIR, ".credentials.json");
 const RENEW_MARGIN_MS = 10 * 60 * 1000;
 
 function cliTokenExpiresAt(): number {
@@ -37,7 +38,8 @@ export default function (pi: ExtensionAPI) {
 	}
 
 	pi.on("agent_settled", async (_event, ctx) => {
-		if (ctx.model?.provider !== "anthropic") return;
+		const provider = ctx.model?.provider;
+		if (provider !== "anthropic" && provider !== "claude-code") return;
 		void updatePanel();
 	});
 }
