@@ -1,6 +1,7 @@
 #!/usr/bin/env fish
 # Configure the system and manage linked files.
 # Layer scripts in setup/<layer>/*.fish run in this process and can use the functions below.
+# Each runs until it first succeeds, then never again until `dfs reset`.
 
 # Use this checkout, not whatever DOTFILES the shell inherited.
 set -gx DOTFILES (path resolve (status dirname))
@@ -26,7 +27,7 @@ function dfs-help
         '' \
         'Commands:' \
         '  apply   Configure system (default)' \
-        '  reset   Clear saved profile and cached state, then reconfigure' \
+        '  reset   Forget saved profile and finished scripts, then reconfigure' \
         '  link    Update managed symlinks' \
         '  layers  List layers in application order' \
         '  help    Show help'
@@ -40,19 +41,6 @@ function dfs-layers
     end
 
     printf '%s\n' $layers
-end
-
-# Skip work whose inputs are unchanged since it last succeeded: dfs-unchanged <name> <key>...,
-# then dfs-stamp <name> <key>... once it succeeds. `dfs reset` clears the stamps.
-function dfs-unchanged --argument-names name
-    set -l stamp $dfs_state/stamps/$name
-    test -r $stamp; and test "$(string collect <$stamp)" = "$(string join \n -- $argv[2..])"
-end
-
-function dfs-stamp --argument-names name
-    set -l stamp $dfs_state/stamps/$name
-    mkdir -p (path dirname $stamp)
-    string join \n -- $argv[2..] >$stamp
 end
 
 function dfs-link
@@ -164,13 +152,22 @@ function dfs-apply
         test -d $layer; or continue
 
         for script in $layer/*.fish
+            set -l done $dfs_state/done/$name/(path basename $script)
+            if test -e $done
+                set -q dfs_verbose; and echo "[SKIP] "(string lower -- (string replace -- $HOME '~' $script))
+                continue
+            end
+
             set -q dfs_verbose; and echo "[RUN] "(string lower -- (string replace -- $HOME '~' $script))
             dfs-source $script
             set -l script_status $status
             if test $script_status -ne 0
                 dfs-failure "Script failed: $script (exit $script_status)"
                 set -a failed_scripts $script
+                continue
             end
+            mkdir -p (path dirname $done)
+            touch $done
         end
     end
 
@@ -209,7 +206,7 @@ switch "$operation"
         dfs-apply
     case reset
         set --erase DOTFILES_PROFILE
-        command rm -rf $dfs_state/stamps
+        command rm -rf $dfs_state/done $dfs_state/stamps
         dfs-apply
     case layers
         dfs-layers
