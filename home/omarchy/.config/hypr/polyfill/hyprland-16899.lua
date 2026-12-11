@@ -1,5 +1,5 @@
--- TODO: Remove this file, and its require in hyprland.lua, once a Hyprland
--- release with scrolling:focus_fit_method = 2 ("clamped_center") is installed:
+-- TODO: Delete this file once a Hyprland release with
+-- scrolling:focus_fit_method = 2 ("clamped_center") is installed:
 --   https://github.com/hyprwm/Hyprland/pull/16899 (commit 53f36f3b2, after v0.57.2)
 --
 -- clamped_center brings a focused column to the middle of the screen like

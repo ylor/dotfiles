@@ -173,7 +173,7 @@ end
 
 -- Focus history by address, most recent first. Hyprland keeps one too, but
 -- re-fitting the scrolling view briefly focuses other windows (toggle_wide_column
--- below, and polyfill-scrolling.lua's "move"), and those land in it. Here a focus
+-- below, and polyfill/hyprland-16899.lua's "move"), and those land in it. Here a focus
 -- counts only once it has held for 100ms.
 local recent = {}
 
@@ -268,7 +268,7 @@ local function toggle_wide_column()
     width_before_widen[active.stable_id] = column.width
     hl.dispatch(hl.dsp.layout("colresize " .. WIDE))
     -- Any other column will do: refocusing this one re-fits the view through
-    -- focus_fit_method (clamped center, which polyfill-scrolling.lua supplies
+    -- focus_fit_method (clamped center, which polyfill/hyprland-16899.lua supplies
     -- before Hyprland 0.58).
     for _, window in ipairs(active.workspace:get_windows()) do
       if not window.floating and window.address ~= active.address then

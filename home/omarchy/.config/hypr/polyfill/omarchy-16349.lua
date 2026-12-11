@@ -1,5 +1,5 @@
--- TODO: Remove this file, and its require in hyprland.lua, once these PRs are
--- merged and installed (check Omarchy's default/hypr/monitor-workspaces.lua):
+-- TODO: Delete this file once these PRs are merged and installed (check
+-- Omarchy's default/hypr/monitor-workspaces.lua):
 --   https://github.com/omacom/omarchy/pull/16349 (fixes issue #16328)
 --
 -- When a monitor drops out and returns, Hyprland parks it on an empty

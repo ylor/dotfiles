@@ -11,8 +11,14 @@ require("hypr.looknfeel")
 require("hypr.autostart")
 
 require("hypr.expandr")
-require("hypr.workspace-fix")
-require("hypr.polyfill-scrolling")
+-- Load every stand-in for a fix that hasn't shipped yet in hypr/polyfill/.
+local polyfills = io.popen("ls " .. require("default.hypr.paths").config_home .. "/hypr/polyfill/*.lua 2>/dev/null")
+if polyfills then
+  for path in polyfills:lines() do
+    require("hypr.polyfill." .. path:match("([^/]+)%.lua$"))
+  end
+  polyfills:close()
+end
 
 -- Load Omarchy's toggles, but narrow Appearance > Window Opacity > Glassy from
 -- every window to the ones Omarchy makes transparent by default, at Glassy's
