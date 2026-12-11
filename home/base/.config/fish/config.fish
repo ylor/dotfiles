@@ -1,7 +1,6 @@
 status is-interactive || return
 
 fish_add_path --prepend --move "$HOME/.local/bin"
-fish_vi_key_bindings
 
 set fish_color_command normal
 set fish_color_param normal
@@ -14,8 +13,6 @@ set fish_cursor_replace_one underscore
 # set fish_cursor_visual block
 
 set fish_greeting
-set -l os (uname)
-set -x KERNEL (uname | string lower)
 set -x EDITOR nvim
 set -x VISUAL nvim
 set -x XDG_CACHE_HOME "$HOME/.cache"
@@ -29,19 +26,8 @@ abbr g git
 abbr o open
 abbr s sudo
 
-if test "$os" = Linux
-    abbr pc pacman
-end
-
 # aliases
-alias mac="test (uname) = Darwin"
-alias linux="test (uname) = Linux"
 alias re="exec fish"
 alias tch=touch
 alias mvi=rename
 alias rn=rename
-
-# for module in $__fish_config_dir/conf.d/{$KERNEL}/*.fish
-for module in $__fish_config_dir/conf.d/{$KERNEL,prompt}/*.fish
-    source $module
-end

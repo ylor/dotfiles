@@ -16,18 +16,15 @@ function j --wraps z --description 'Jump to a directory with zoxide'
         z $argv
     else
         z $argv || return
-        set -l dir (string replace --regex -- '^'(string escape --style=regex $HOME)'(?=/|$)' '~' $PWD)
-        echo (set_color normal)✓(set_color --bold) $dir(set_color normal)
+        echo (set_color normal)✓(set_color --bold) (prompt_pwd -d 0)(set_color normal)
     end
 end
 
 alias h=j
 alias ji=zi
 
-# Experimental: cd falls back to a zoxide jump. Interactive only, so a
-# mistyped path in a script fails instead of jumping somewhere else.
-if status is-interactive
-    complete --erase --command cd
-    alias cd=j
-    alias cdi=zi
-end
+# Experimental: cd falls back to a zoxide jump. Deferred modules load only in
+# interactive shells, so a mistyped path in a script still fails.
+complete --erase --command cd
+alias cd=j
+alias cdi=zi

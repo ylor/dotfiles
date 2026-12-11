@@ -1,15 +1,10 @@
+command -q /opt/homebrew/bin/brew || return
+
 set -gx HOMEBREW_NO_ANALYTICS 1
 set -gx HOMEBREW_NO_ASK 1
 set -gx HOMEBREW_NO_AUTO_UPDATE 1
 set -gx HOMEBREW_NO_ENV_HINTS 1
-
-test -x /opt/homebrew/bin/brew; and env SHELL=(status fish-path) /opt/homebrew/bin/brew shellenv | source
-
-command -q brew && status is-interactive || return
-
-for dir in $HOMEBREW_PREFIX/share/fish/{completions,vendor_completions.d}
-    test -d $dir; and set -p fish_complete_path $dir
-end
+/opt/homebrew/bin/brew shellenv | source
 
 function brew
     set -l cmd $argv[1]

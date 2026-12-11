@@ -4,6 +4,8 @@
 
 # Use this checkout, not whatever DOTFILES the shell inherited.
 set -gx DOTFILES (path resolve (status dirname))
+set -g dfs_platform (string lower (uname -s))
+set -g dfs_state $HOME/.local/state/dotfiles
 
 function dfs-success
     printf '[OK] %s\n' (string lower -- "$argv")
@@ -24,21 +26,33 @@ function dfs-help
         '' \
         'Commands:' \
         '  apply   Configure system (default)' \
-        '  reset   Clear saved profile and reconfigure' \
+        '  reset   Clear saved profile and cached state, then reconfigure' \
         '  link    Update managed symlinks' \
         '  layers  List layers in application order' \
         '  help    Show help'
 end
 
 function dfs-layers
-    set -l platform (string lower (uname -s))
-    set -l layers base $platform
+    set -l layers base $dfs_platform
 
-    if test $platform = linux; and test -r /etc/os-release
+    if test $dfs_platform = linux; and test -r /etc/os-release
         set --append layers (string match --groups-only --regex '^ID="?([^"]+)' </etc/os-release)
     end
 
     printf '%s\n' $layers
+end
+
+# Skip work whose inputs are unchanged since it last succeeded: dfs-unchanged <name> <key>...,
+# then dfs-stamp <name> <key>... once it succeeds. `dfs reset` clears the stamps.
+function dfs-unchanged --argument-names name
+    set -l stamp $dfs_state/stamps/$name
+    test -r $stamp; and test "$(string collect <$stamp)" = "$(string join \n -- $argv[2..])"
+end
+
+function dfs-stamp --argument-names name
+    set -l stamp $dfs_state/stamps/$name
+    mkdir -p (path dirname $stamp)
+    string join \n -- $argv[2..] >$stamp
 end
 
 function dfs-link
@@ -51,7 +65,8 @@ function dfs-link
 
         for file in (fd --hidden --absolute-path --type file --type symlink . $home)
             set link $HOME/(string replace -- "$home/" '' $file)
-            if test "$(readlink $link 2>/dev/null)" != $file
+            # path resolve is a builtin; a readlink per link cost a process each, over a second in all.
+            if test (path resolve -- $link) != (path resolve -- $file)
                 mkdir -p (path dirname $link)
                 ln -sf $file $link
                 set fixed (math $fixed + 1)
@@ -60,11 +75,11 @@ function dfs-link
         end
     end
 
-    set manifest $HOME/.local/state/dotfiles/manifest
-    mkdir -p (path dirname $manifest)
+    set manifest $dfs_state/manifest
+    test -d $dfs_state; or mkdir -p $dfs_state
 
     set removed 0
-    for link in (cat $manifest 2>/dev/null)
+    test -r $manifest; and for link in (string split \n -- (string collect <$manifest))
         contains -- $link $links; and continue
         test -L $link; or continue
         string match -q "$DOTFILES/*" (readlink $link); or continue
@@ -78,7 +93,7 @@ function dfs-link
         end
     end
 
-    string join \n $links | sort -u >$manifest
+    path sort -u -- $links >$manifest
 
     # The repair pass after the layers stays silent unless something had to be relinked.
     if set -q _flag_quiet; and test $fixed -eq 0; and test $removed -eq 0
@@ -129,6 +144,7 @@ end
 function dfs-apply
     test -f $DOTFILES/.env; and source $DOTFILES/.env
     clear
+    # printf '\e[H\e[2J'
     command cat $DOTFILES/art.txt
 
     if test -z "$DOTFILES_PROFILE"
@@ -193,6 +209,7 @@ switch "$operation"
         dfs-apply
     case reset
         set --erase DOTFILES_PROFILE
+        command rm -rf $dfs_state/stamps
         dfs-apply
     case layers
         dfs-layers

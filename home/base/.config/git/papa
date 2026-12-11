@@ -1,3 +1,6 @@
 [user]
 	email = rreyes@papa.com
 	name = papa-rreyes
+[core]
+	# Work GitHub key, picked by the same includeIf as the work identity
+	sshCommand = ssh -i ~/.ssh/papa.pub -o IdentitiesOnly=yes

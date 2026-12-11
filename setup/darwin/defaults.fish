@@ -1,5 +1,16 @@
 # https://macos-defaults.com
 # https://github.com/mathiasbynens/dotfiles/blob/main/.macos
+
+# The writes below take about a second, so skip them when this script is unchanged since it last ran.
+# TextEdit's prefs need full disk access, so granting it counts as a change.
+set textedit_prefs "$HOME/Library/Containers/com.apple.TextEdit/Data/Library/Preferences"
+set key (string collect <(status filename))
+test -w $textedit_prefs; and set --append key textedit-writable
+if dfs-unchanged defaults $key
+    dfs-success "System preferences"
+    return 0
+end
+
 mkdir -p /Applications/Xcode.app # enable spotlight category
 mkdir -p "$HOME/Developer" # pretty finder icon
 touch "$HOME/.hushlogin" # shut up terminal
@@ -70,7 +81,7 @@ defaults write com.apple.dock mru-spaces -bool false
 
 # Textedit
 ## sandboxed prefs, needs full disk access on the terminal
-if test -w "$HOME/Library/Containers/com.apple.TextEdit/Data/Library/Preferences"
+if test -w $textedit_prefs
     ## set plain text as default
     defaults write com.apple.TextEdit RichText -bool false
     ## disable smart quotes
@@ -96,4 +107,5 @@ defaults write org.hammerspoon.Hammerspoon MJShowMenuIconKey -int 0
 # disable reopening windows after restart
 defaults write com.apple.loginwindow TALLogoutSavesState -bool false
 
+dfs-stamp defaults $key
 dfs-success "System preferences"

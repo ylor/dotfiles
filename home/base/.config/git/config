@@ -6,8 +6,13 @@
 	name = ylor
 [includeIf "hasconfig:remote.*.url:git@github.com:joinpapa/*"]
     path = papa
+[includeIf "hasconfig:remote.*.url:https://github.com/joinpapa/**"]
+    path = papa
 [includeIf "gitdir/i:**/papa/**"]
     path = papa
+# Work repos always go over SSH, so they use the work key
+[url "git@github.com:joinpapa/"]
+    insteadOf = https://github.com/joinpapa/
 
 # clearly makes git better - https://blog.gitbutler.com/how-git-core-devs-configure-git/
 
