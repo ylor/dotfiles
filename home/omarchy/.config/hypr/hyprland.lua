@@ -20,6 +20,11 @@ if polyfills then
   polyfills:close()
 end
 
+-- Little Arms has no background opacity of its own, so fade the whole window
+-- like Omarchy's terminals (and with them under Window Opacity > Glassy).
+-- Before the toggles, so Glassy's rule comes later and wins.
+o.transparent_window("little-arms")
+
 -- Load Omarchy's toggles, but narrow Appearance > Window Opacity > Glassy from
 -- every window to the ones Omarchy makes transparent by default, at Glassy's
 -- own opacity. If Glassy stops fading ".*", this does nothing and stock Glassy applies.
@@ -87,7 +92,8 @@ o.window({ initial_title = "^Azeroth Survivors$" }, {
   idle_inhibit = "always",
 })
 
-hl.layer_rule({ match = { namespace = "^omacast$" }, no_anim = true, animation = "none" })
+-- blur: Omacast's card turns see-through under Glassy Windows; this blurs behind it.
+hl.layer_rule({ match = { namespace = "^omacast$" }, no_anim = true, animation = "none", blur = true, ignore_alpha = 0.3 })
 
 --------------
 ---- MISC ----

@@ -109,10 +109,10 @@
   },
   "plugins": [
     {
-      "id": "typecraft.omacast"
+      "id": "local.omaidle"
     },
     {
-      "id": "local.omaidle"
+      "id": "typecraft.omacast"
     }
   ],
   "version": 1

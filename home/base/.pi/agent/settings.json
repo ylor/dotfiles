@@ -36,5 +36,6 @@
   "extensions": [
     "!extensions/omarchy/**"
   ],
-  "radiusIntroShown": true
+  "radiusIntroShown": true,
+  "deviceId": "93cafa33-35ce-43ae-96cf-dde89bf52e87"
 }

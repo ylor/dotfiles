@@ -51,6 +51,7 @@ local ACTION_BARS = { "PROXY_SHOW_ACTIONBAR_2", "PROXY_SHOW_ACTIONBAR_3" }
 
 local BINDINGS = {
     F = "INTERACTTARGET",
+    ["SHIFT-F"] = "CLICK PolestarTargetButton:LeftButton", -- Target quest mob
     G = "TOGGLEPINGLISTENER", -- Ping
 }
 
