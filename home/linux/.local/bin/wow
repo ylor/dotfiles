@@ -5,7 +5,11 @@ set -eu
 here=$(dirname "$(readlink -f "$0")")
 cmd=play
 case "${1:-}" in
-    play | addons | toons)
+    ls)
+        cmd='rm'
+        shift
+        ;;
+    play | up | add | rm | toons)
         cmd=$1
         shift
         ;;

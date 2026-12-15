@@ -10,7 +10,7 @@ workspace=$(hyprctl activeworkspace -j 2>/dev/null | jq -r .id)
 
 find_forever
 # Update addons first. A failure doesn't block the launch.
-sh "$here/addons" --forever-dir "$forever" || printf 'Addon update failed; launching anyway\n' >&2
+sh "$here/up" --forever-dir "$forever" || printf 'Addon update failed; launching anyway\n' >&2
 prefix=${forever%%/drive_c/*}
 launcher=$prefix/drive_c/Program\ Files\ \(x86\)/Battle.net/Battle.net.exe
 logs=$prefix/drive_c/users/steamuser/AppData/Local/Battle.net/Logs
@@ -39,16 +39,40 @@ if [ -n "$workspace" ]; then
     ) >/dev/null 2>&1 &
 fi
 
+# Log names are plain timestamps, so ls is safe here.
+# shellcheck disable=SC2012
+newest_log() { ls -t "$logs"/battle.net-*.log 2>/dev/null | head -n 1; }
+
+# With "When I launch a game" set to exit, Battle.net shuts down after starting WoW, but
+# under Proton the process can hang there: its window is gone, yet it still owns the IPC
+# queue, so every --exec below is handed to it and dropped. Its own log (the newest one
+# not from an instance that only forwarded a command) then says it is shutting down.
+# shellcheck disable=SC2012
+main_log=$(ls -t "$logs"/battle.net-*.log 2>/dev/null |
+    while IFS= read -r log; do
+        grep -aq 'Leaving because another instance' "$log" || {
+            printf '%s\n' "$log"
+            break
+        }
+    done)
+if pgrep -f 'Battle\.net\.exe' >/dev/null && [ -n "$main_log" ] &&
+    grep -aq 'Shutting down GameController' "$main_log"; then
+    printf 'Battle.net is stuck shutting down; restarting it\n' >&2
+    pkill -f 'Battle\.net\.exe' || :
+    for _ in $(seq 50); do
+        pgrep -f 'Battle\.net\.exe' >/dev/null || break
+        sleep 0.2
+    done
+    pkill -KILL -f 'Battle\.net\.exe' || :
+fi
+
 # A cold-started Battle.net ignores --exec, so start it, wait for its login,
 # then hand the launch to the running instance (the game needs it for -launcherlogin).
 if ! pgrep -f 'Battle\.net\.exe' >/dev/null; then
-    # Log names are plain timestamps, so ls is safe here.
-    # shellcheck disable=SC2012
-    newest_log() { ls -t "$logs"/battle.net-*.log 2>/dev/null | head -n 1; }
     before=$(newest_log)
     "$@" >/dev/null 2>&1 &
-    for _ in $(seq 120); do
-        sleep 1
+    for _ in $(seq 600); do
+        sleep 0.2
         log=$(newest_log)
         # Login alone isn't enough: until WoW's versioning finishes, Battle.net drops --exec.
         # Versioning is logged after login, so it alone means both are done.
@@ -64,8 +88,8 @@ newest_game() { pgrep -nf '_forever_.Wow\.exe' || true; }
 old_game=$(newest_game)
 for attempt in 1 2; do
     "$@" --exec='launch WoWF' >/dev/null 2>&1 &
-    for _ in $(seq 60); do
-        sleep 1
+    for _ in $(seq 300); do
+        sleep 0.2
         game=$(newest_game)
         [ -z "$game" ] || [ "$game" = "$old_game" ] || exit 0
     done

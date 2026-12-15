@@ -33,7 +33,12 @@
           "id": "omarchy.tray"
         },
         {
-          "id": "omarchy.agents"
+          "id": "omarchy.agents",
+          "providers": {
+            "openrouter": {
+              "enabled": false
+            }
+          }
         },
         {
           "cities": [

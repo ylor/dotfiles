@@ -1,18 +1,20 @@
 {
-  "lastChangelogVersion": "1.9.1",
-  "defaultModel": "claude-opus-5-5",
-  "defaultProvider": "claude-code",
+  "lastChangelogVersion": "1.10.0",
+  "defaultModel": "gpt-6.3-astra",
+  "defaultProvider": "openai",
   "defaultTools": [
     "+codemode"
   ],
   "packages": [
     "https://github.com/earendil-works/pi-claude-code",
-    "npm:pi-web-search"
+    "npm:pi-web-search",
+    "npm:pi-better"
   ],
   "enabledModels": [
     "claude-code/claude-opus-5-5",
     "claude-code/claude-sonnet-5-5",
-    "openrouter/~deepseek/deepseek-flash-latest"
+    "openrouter/~deepseek/deepseek-flash-latest",
+    "openai/gpt-6.3-astra"
   ],
   "warnings": {
     "anthropicExtraUsage": false
@@ -24,7 +26,8 @@
     "anthropic/claude-opus-5-5": "medium"
   },
   "extensionChangelogVersions": {
-    "{\"source\":\"npm:@gotgenes/pi-anthropic-auth\",\"scope\":\"user\"}": "3.4.4"
+    "{\"source\":\"npm:@gotgenes/pi-anthropic-auth\",\"scope\":\"user\"}": "3.4.4",
+    "{\"source\":\"npm:pi-better\",\"scope\":\"user\"}": "0.2.0"
   },
   "collapseChangelog": true,
   "notices": {
@@ -37,5 +40,6 @@
     "!extensions/omarchy/**"
   ],
   "radiusIntroShown": true,
-  "deviceId": "93cafa33-35ce-43ae-96cf-dde89bf52e87"
+  "deviceId": "93cafa33-35ce-43ae-96cf-dde89bf52e87",
+  "defaultThinkingLevel": "low"
 }

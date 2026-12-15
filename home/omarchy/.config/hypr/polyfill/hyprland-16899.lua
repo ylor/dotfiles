@@ -57,21 +57,19 @@ local function scrolling_tile(window)
   return workspace, column
 end
 
--- The tiled area as CScrollingAlgorithm::usableArea() sees it, in global
--- logical coordinates: the monitor minus reserved space minus gaps_out.
+-- Logical width available to scrolling columns, excluding reserved space and gaps.
 -- Workspace rules that override gaps_out are not taken into account.
-local function usable_area(window)
+local function usable_width(window)
   local monitor = window.monitor or hl.get_active_monitor()
   if not monitor then return nil end
-  local scale = monitor.scale or 1
-  local width = monitor.width / scale
-  if (monitor.transform or 0) % 2 == 1 then width = monitor.height / scale end
+  local rotated = (monitor.transform or 0) % 2 == 1
+  local width = (rotated and monitor.height or monitor.width) / (monitor.scale or 1)
   local reserved = monitor.reserved or {}
+  width = width - (reserved.left or 0) - (reserved.right or 0)
+
   local gaps = hl.get_config("general.gaps_out")
-  if type(gaps) ~= "table" then gaps = { left = tonumber(gaps) or 0, right = tonumber(gaps) or 0 } end
-  local left = monitor.x + (reserved.left or 0) + (gaps.left or 0)
-  local right = monitor.x + width - (reserved.right or 0) - (gaps.right or 0)
-  return left, right
+  if type(gaps) ~= "table" then return width - 2 * (tonumber(gaps) or 0) end
+  return width - (gaps.left or 0) - (gaps.right or 0)
 end
 
 -- Any focus change re-centers the column, even one already fully on screen,
@@ -91,9 +89,8 @@ local function clamped_center(window)
   local workspace, column = scrolling_tile(window)
   if not workspace then return end
 
-  local left, right = usable_area(window)
-  if not left then return end
-  local usable = right - left
+  local usable = usable_width(window)
+  if not usable then return end
 
   local widths, count = {}, 0
   for _, other in ipairs(workspace:get_windows()) do

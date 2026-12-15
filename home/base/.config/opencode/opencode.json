@@ -1,7 +1,30 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "update": "disable",
+  "model": "openai/gpt-6.3-astra",
+  "plugins": [
+    {
+      "package": "opencode-websearch-addons@1.4.0",
+      "options": {
+        "openai": {
+          "model": "gpt-6.3-astra",
+          "reasoningEffort": "low"
+        }
+      }
+    }
+  ],
   "websearch": {
-    "provider": "claude-agent"
+    "provider": "openai"
+  },
+  "providers": {
+    "openai": {
+      "models": {
+        "gpt-6.3-astra": {
+          "settings": {
+            "reasoningEffort": "low"
+          }
+        }
+      }
+    }
   }
 }

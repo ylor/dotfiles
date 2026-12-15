@@ -1,6 +1,6 @@
 status is-interactive || return
 
-fish_add_path --prepend --move "$HOME/.local/bin"
+fish_add_path --move ~/.local/bin
 
 set fish_color_command normal
 set fish_color_param normal

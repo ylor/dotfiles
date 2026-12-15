@@ -1,33 +1,28 @@
+-- Omarchy defaults ----------------------------------------------------------
+
 dofile((os.getenv("OMARCHY_PATH") or "/usr/share/omarchy") .. "/default/hypr/bootstrap.lua")
 
 omarchy_preinstalled_bindings = false
-
 require("default.hypr.omarchy")
+
+-- User settings and shortcuts -----------------------------------------------
 
 require("hypr.monitors")
 require("hypr.input")
-require("hypr.bindings")
 require("hypr.looknfeel")
+require("hypr.bindings")
 require("hypr.autostart")
 
+-- Plugins and compatibility fixes -------------------------------------------
+
 require("hypr.expandr")
--- Load every stand-in for a fix that hasn't shipped yet in hypr/polyfill/.
-local polyfills = io.popen("ls " .. require("default.hypr.paths").config_home .. "/hypr/polyfill/*.lua 2>/dev/null")
-if polyfills then
-  for path in polyfills:lines() do
-    require("hypr.polyfill." .. path:match("([^/]+)%.lua$"))
-  end
-  polyfills:close()
-end
+require("hypr.polyfill.hyprland-16899")
+require("hypr.polyfill.omarchy-16349")
 
--- Little Arms has no background opacity of its own, so fade the whole window
--- like Omarchy's terminals (and with them under Window Opacity > Glassy).
--- Before the toggles, so Glassy's rule comes later and wins.
-o.transparent_window("little-arms")
+-- Omarchy toggles (after appearance settings, before app rules) -------------
 
--- Load Omarchy's toggles, but narrow Appearance > Window Opacity > Glassy from
--- every window to the ones Omarchy makes transparent by default, at Glassy's
--- own opacity. If Glassy stops fading ".*", this does nothing and stock Glassy applies.
+-- Restrict Glassy to windows tagged for transparency. Wrap o.window only
+-- while loading the toggles so other rules still use Omarchy's helper.
 local window = o.window
 o.window = function(match, rules)
   if match == ".*" and rules.opacity then
@@ -44,27 +39,26 @@ end
 require("default.hypr.toggles")
 o.window = window
 
--------------------------------
----- ENVIRONMENT VARIABLES ----
--------------------------------
+-- Environment ---------------------------------------------------------------
 
-hl.env("DXVK_NVAPI_DRS_NGX_DLSS_SR_OVERRIDE", "on")
-hl.env("DXVK_NVAPI_DRS_NGX_DLSS_SR_OVERRIDE_RENDER_PRESET_SELECTION", "render_preset_latest")
-hl.env("DXVK_NVAPI_DRS_NGX_DLSS_RR_OVERRIDE", "on")
-hl.env("DXVK_NVAPI_DRS_NGX_DLSS_RR_OVERRIDE_RENDER_PRESET_SELECTION", "render_preset_latest")
-hl.env("DXVK_NVAPI_DRS_NGX_DLSS_FG_OVERRIDE", "on")
-hl.env("DXVK_NVAPI_DRS_NGX_DLSS_FG_OVERRIDE_RENDER_PRESET_SELECTION", "render_preset_latest")
-hl.env("PROTON_ENABLE_WAYLAND", "1")
--- Map D3D12 descriptor heaps directly to Vulkan to reduce CPU translation overhead.
--- Still opt-in as of vkd3d-proton 3.1 (GE-Proton11-12, checked Nov 2026).
-hl.env("VKD3D_CONFIG", "descriptor_heap")
 -- Stop Qt apps (e.g. Ladybird) drawing their own title bar on Wayland.
 hl.env("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1")
 
---------------------------------
----- WINDOWS AND WORKSPACES ----
---------------------------------
+-- Gaming
+hl.env("PROTON_ENABLE_WAYLAND", "1")
+for _, feature in ipairs({ "SR", "RR", "FG" }) do
+  local override = "DXVK_NVAPI_DRS_NGX_DLSS_" .. feature .. "_OVERRIDE"
+  hl.env(override, "on")
+  hl.env(override .. "_RENDER_PRESET_SELECTION", "render_preset_latest")
+end
 
+-- Map D3D12 descriptor heaps directly to Vulkan to reduce CPU translation overhead.
+-- Still opt-in as of vkd3d-proton 3.1 (GE-Proton11-12, checked Nov 2026).
+hl.env("VKD3D_CONFIG", "descriptor_heap")
+
+-- Window and layer rules ----------------------------------------------------
+
+-- Browsers
 hl.window_rule({
   match = { class = "^helium$" },
   no_auto_hdr = true,
@@ -75,6 +69,7 @@ hl.window_rule({
   border_size = 1,
 })
 
+-- Games
 hl.window_rule({
   match = { class = "^wowb?\\.exe$" },
   fullscreen = true,
@@ -92,18 +87,22 @@ o.window({ initial_title = "^Azeroth Survivors$" }, {
   idle_inhibit = "always",
 })
 
--- blur: Omacast's card turns see-through under Glassy Windows; this blurs behind it.
-hl.layer_rule({ match = { namespace = "^omacast$" }, no_anim = true, animation = "none", blur = true, ignore_alpha = 0.3 })
+-- Blur behind Omacast's translucent card when Glassy is on.
+hl.layer_rule({
+  match = { namespace = "^omacast$" },
+  no_anim = true,
+  animation = "none",
+  blur = true,
+  ignore_alpha = 0.3,
+})
 
---------------
----- MISC ----
---------------
+-- Qconsole ------------------------------------------------------------------
 
 -- Start omarchy-agent in ~/.dotfiles instead of ~/Work. Covers qconsole only, not
 -- Omarchy's Agent bind, the agents panel or the app launcher.
 local exec_cmd = hl.exec_cmd
 hl.exec_cmd = function(cmd, rules)
-  if type(cmd) == "string" and (cmd == "omarchy-agent" or cmd:find("^omarchy%-agent ")) then
+  if cmd == "omarchy-agent --pick" and rules and rules.workspace == "special:qconsole silent" then
     cmd = "cd ~/.dotfiles && " .. cmd
   end
   return exec_cmd(cmd, rules)

@@ -1,2 +1,4 @@
 [tools]
 hyperfine = "latest"
+shellcheck = "latest"
+shfmt = "latest"

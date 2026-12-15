@@ -7,8 +7,8 @@ command -q ghostty; or omarchy default terminal --install ghostty
 if systemctl --user is-enabled --quiet hypridle 2>/dev/null
     systemctl --user disable --now hypridle; or return $status
 end
-command -q flea; or omarchy pkg add flea && flea --default >/dev/null
-flea --ui-state | string match -q '*"keys": "mac"*'; or flea --ui-state '{"keys":"mac"}' >/dev/null; or return $status
+# command -q flea; or omarchy pkg add flea && flea --default >/dev/null
+# flea --ui-state | string match -q '*"keys": "mac"*'; or flea --ui-state '{"keys":"mac"}' >/dev/null; or return $status
 command -q trash; or omarchy pkg add trash-cli
 omarchy plugin list | grep -q typecraft.omacast; or omarchy plugin add https://github.com/typecraft-dev/oma-cast.git --enable --yes; or return $status
 

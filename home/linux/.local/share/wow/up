@@ -1,0 +1,123 @@
+# wow up: check or update enabled addons in parallel.
+set -eu
+here=$(dirname "$0")
+# shellcheck source=install.sh
+. "$here/install.sh"
+init_install "$@"
+trap 'rm -rf "$tmp"' EXIT
+export tmp addons_dir manifest
+manifest_rows "$manifest" >"$tmp/jobs"
+
+spin() {
+    cols=$(tput cols 2>/dev/null || echo 80)
+    while :; do
+        for frame in ⠋ ⠙ ⠸ ⠴; do
+            set -- "$tmp"/*/result
+            done_count=0
+            [ ! -f "$1" ] || done_count=$#
+            set -- "$tmp"/*/busy
+            activity=
+            [ ! -f "$1" ] || read -r activity 2>/dev/null <"$1" || :
+            printf '\r\033[K%.*s' "$((cols - 1))" "$frame $done_count/$total checked${activity:+ · $activity}"
+            sleep 0.08
+        done
+    done
+}
+
+total=$(wc -l <"$tmp/jobs")
+(
+    if [ -t 1 ]; then
+        spin &
+        spinner=$!
+        trap 'kill "$spinner" 2>/dev/null || :; printf "\r\033[K"' EXIT
+    fi
+    # 123 means a worker failed. Report its log alongside the other results.
+    xargs -r -P 8 -d '\n' -n 1 sh "$here/worker.sh" "$check" <"$tmp/jobs" ||
+        [ "$?" -eq 123 ] || fail 'Could not run addon updates'
+)
+
+# Format once, in manifest order. Piped output omits unchanged addons.
+changed=0 failed=0
+last_group=
+while read -r addon project _; do
+    if ! read -r state text <"$tmp/$addon/result"; then
+        state=failed
+        text=$(grep . "$tmp/$addon/log" | tail -n 1 | sed 's/^Error: //')
+        text=${text:-unknown error}
+    fi
+    mark=✓
+    case "$state" in
+        ok)
+            [ -t 1 ] || continue
+            case "$text" in
+                unversioned) text='up to date (no version number)' ;;
+                *) text="$text up to date" ;;
+            esac
+            ;;
+        failed)
+            mark=✗
+            failed=$((failed + 1))
+            ;;
+        *)
+            changed=$((changed + 1))
+            [ "$state" != new ] || text="$text installed"
+            [ "$state" != available ] || mark=↑
+            ;;
+    esac
+    group=CurseForge
+    [ "$project" != local ] || group=Local
+    if [ "$group" != "$last_group" ]; then
+        printf '%s\n' "$group" >>"$tmp/table"
+        last_group=$group
+    fi
+    printf '%s %s\t%s\n' "$mark" "$addon" "$text" >>"$tmp/table"
+done <"$tmp/jobs"
+
+if [ -s "$tmp/table" ]; then
+    if [ -t 1 ]; then
+        column -t -s "$(printf '\t')" <"$tmp/table" | while IFS= read -r row; do
+            case "$row" in
+                ✗*) gum style --foreground 1 "$row" ;;
+                ↑*) gum style --foreground 3 "$row" ;;
+                ✓*'up to date'*) gum style --faint "$row" ;;
+                ✓*) gum style --foreground 2 "$row" ;;
+                *) gum style --bold "$row" ;;
+            esac
+        done
+    else
+        sed 's/\t/: /' "$tmp/table"
+    fi
+fi
+
+say() {
+    if [ -t 1 ]; then gum style --foreground "$1" "$2"; else printf '%s\n' "$2"; fi
+}
+
+current=$((total - changed - failed))
+if [ "$current" -eq "$total" ]; then
+    say 2 "All $current addons up to date"
+    exit 0
+fi
+summary=
+color=2
+if [ "$changed" -gt 0 ]; then
+    summary="Updated $changed addon(s)"
+    if [ "$check" -eq 1 ]; then
+        summary="$changed update(s) available"
+        color=3
+    fi
+fi
+if [ "$failed" -gt 0 ]; then
+    summary="${summary:+$summary, }$failed failed"
+    color=1
+fi
+[ "$current" -eq 0 ] || summary="$summary, $current up to date"
+say "$color" "$summary"
+if [ "$changed" -gt 0 ]; then
+    if [ "$check" -eq 1 ]; then
+        say 3 'Run wow up to install'
+    elif pgrep -fi '_forever_.*\.exe' >/dev/null; then
+        say 3 'WoW Forever is running; /reload in game to load updated addons'
+    fi
+fi
+[ "$failed" -eq 0 ]

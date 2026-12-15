@@ -1,0 +1,50 @@
+[
+  { "name": "Auctionator", "curseforge": 6124 },
+  { "name": "Baganator", "curseforge": 914482, "note": "Requires Syndicator." },
+  { "name": "BetterBlizzFrames", "curseforge": 940950 },
+  { "name": "BetterBlizzPlates", "curseforge": 913377 },
+  {
+    "name": "DBM-Core",
+    "curseforge": 3358,
+    "prefix": "DBM-",
+    "github": "DeadlyBossMods/DeadlyBossMods",
+    "note": "DBM ships many DBM-* folders. GitHub is the fallback because cfwidget stopped updating Core."
+  },
+  { "name": "DBM-Party-Forever", "curseforge": 314994, "prefix": "DBM-", "note": "Forever dungeon modules." },
+  { "name": "DefaultUIPlusPlus", "curseforge": 1823748, "enabled": false, "note": "Classic-look UI pack with about 20 modules." },
+  {
+    "name": "DialogKey_Numy",
+    "curseforge": 1098587,
+    "note": "Number keys pick gossip options, quests and rewards. The Aeonzara fork adds a selection border that cannot be disabled."
+  },
+  { "name": "DoesItDie", "curseforge": 1709161 },
+  { "name": "FlareUI", "curseforge": 1718307 },
+  { "name": "ForeverFishing", "curseforge": 1708816 },
+  { "name": "ForeverLevelingBiS", "curseforge": 1719370 },
+  { "name": "ForeverLootSparkles", "curseforge": 1729017 },
+  {
+    "name": "ForeverLootSparkles_Coloring",
+    "curseforge": 1788216,
+    "note": "Herbs & Ores restores the herb, ore and quest-object sparkles dropped in ForeverLootSparkles 2.0."
+  },
+  { "name": "ForeverQuestMark", "curseforge": 1702963 },
+  { "name": "ForeverQuestTint", "curseforge": 1703732 },
+  { "name": "GlowingBars", "curseforge": 1754997 },
+  { "name": "HDRTuner", "curseforge": 1701739 },
+  { "name": "OpenMap", "curseforge": 1735937 },
+  { "name": "Polestar", "curseforge": 1744437, "note": "Leveling guides with a waypoint arrow and about 28 modules." },
+  { "name": "PrettyTooltip", "curseforge": 1720719 },
+  { "name": "Spoken", "curseforge": 1700375, "note": "Requires the English voice packs below, each 300–500 MB." },
+  { "name": "SpokenBossesAudio", "curseforge": 1780747 },
+  { "name": "SpokenPlacesAudio", "curseforge": 1636532 },
+  { "name": "SpokenQuestsAudioAlliance", "curseforge": 1660197 },
+  { "name": "SpokenQuestsAudioGossip", "curseforge": 1660202 },
+  { "name": "SpokenQuestsAudioHorde", "curseforge": 1660198 },
+  { "name": "SpokenQuestsAudioShared", "curseforge": 1660199 },
+  { "name": "SpokenReadablesAudio", "curseforge": 1701520 },
+  { "name": "Syndicator", "curseforge": 988370 },
+  { "name": "WhatsTraining", "curseforge": 324944 },
+  { "name": "Drawer", "local": true },
+  { "name": "Lush", "local": true },
+  { "name": "Soulbound", "local": true }
+]

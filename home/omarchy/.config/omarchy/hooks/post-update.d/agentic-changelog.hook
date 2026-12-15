@@ -1,0 +1,6 @@
+#!/bin/bash
+# Keep an optional review from delaying the updater's final checks.
+budget=45
+OMARCHY_CHANGELOG_DEADLINE=$((EPOCHSECONDS + budget)) \
+  timeout -k 2 "$budget" "$HOME/.local/bin/agentic-changelog" ||
+  echo "Changelog unavailable. Retry with: agentic-changelog --replay"

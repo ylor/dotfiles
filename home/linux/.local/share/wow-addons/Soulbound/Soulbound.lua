@@ -2,7 +2,6 @@
 local VALUES = {
     -- Graphics
     ResampleAlwaysSharpen = "1",
-    graphicsBloomUserMult = "0", -- the game menu's lowest
     graphicsShadowQuality = "2", -- Good
     graphicsSSAO = "3", -- High
     graphicsComputeEffects = "3", -- High
@@ -16,8 +15,6 @@ local VALUES = {
     rawMouseEnable = "1", -- smoother mouse look
 
     -- Interface & display
-    statusText = "1", -- health and power text shown without hovering
-    statusTextDisplay = "BOTH", -- numbers and percentages
     chatBubblesRaid = "1",
     raidFramesDisplayPowerBars = "1",
     raidFramesHealthText = "none",

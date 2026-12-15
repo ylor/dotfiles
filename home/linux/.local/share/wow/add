@@ -1,0 +1,80 @@
+# wow add: install a CurseForge project and track it in addons.json.
+set -eu
+here=$(dirname "$0")
+# shellcheck source=install.sh
+. "$here/install.sh"
+init_install "$@"
+trap 'rm -rf "$tmp"' EXIT
+command -v gum >/dev/null || fail 'Required command not found: gum'
+
+status() {
+    [ "$1" != busy ] || printf '%s…\n' "$2"
+}
+
+project_id() {
+    if [ -n "${CURSEFORGE_TOKEN:-}" ]; then
+        curseforge "search?gameId=1&classId=1&slug=$1" &&
+            jq -er '.data[0].id | numbers' "$tmp/release.json" && return
+    fi
+    fetch "https://api.cfwidget.com/wow/addons/$1" -o "$tmp/release.json" &&
+        jq -er '.id | tonumber' "$tmp/release.json"
+}
+
+# A new project has no known folder yet. Inspect the actual install download
+# and ask only if several TOCs could be the main one.
+discover() {
+    release=$(find_release "$project") || fail "No compatible release for $slug"
+    url=${release#* }
+    download
+    prefix=$(awk -F/ '
+        NR == 1 { p = $1 }
+        { while (length(p) && index($1, p) != 1) p = substr(p, 1, length(p)-1) }
+        END { print p }' "$tmp/files")
+    [ -n "$prefix" ] || fail 'The addon folders have no common prefix'
+    # Only the folder names matched below are split: no whitespace or globs.
+    # shellcheck disable=SC2046
+    set -- $(awk -F/ '
+        NF == 2 && $1 ~ /^[A-Za-z0-9_!][A-Za-z0-9_!+-]*$/ &&
+        ($2 == $1 ".toc" || $2 == $1 "_Camelot.toc") &&
+        $1 !~ /_Debug$/ && !seen[$1]++ { print $1 }
+    ' "$tmp/files")
+    [ "$#" -gt 0 ] || fail 'No WoW Forever addon found in this release'
+    case " $* " in
+        *" $prefix "*) addon=$prefix ;;
+        *)
+            # Gum counts only options in --height. Its header, pager and help
+            # take five more rows, which can push the cursor offscreen.
+            lines=$(tput lines 2>/dev/null || echo 24)
+            addon=$(fullscreen gum choose --height "$((lines > 5 ? lines - 5 : 1))" \
+                --select-if-one --header 'Choose the main addon folder' "$@") || exit 0
+            ;;
+    esac
+    ! tracked "$addon" || fail "$addon is already tracked under another source"
+    [ ! -e "$addons_dir/$addon" ] || fail "Folder already in use: $addon"
+}
+
+page=
+header='Paste a CurseForge addon URL'
+while :; do
+    page=$(fullscreen gum input --header "$header" --value "$page" --placeholder 'https://www.curseforge.com/wow/addons/…') || exit 0
+    slug=$(printf '%s\n' "$page" | sed -nE \
+        's|^[[:space:]]*(https?://)?(www\.)?curseforge\.com/wow/addons/([a-zA-Z0-9_-]+)([/?#].*)?[[:space:]]*$|\3|p')
+    [ -z "$slug" ] || break
+    header='Expected a URL like https://www.curseforge.com/wow/addons/auctionator'
+done
+printf 'Looking up %s…\n' "$slug"
+id=$(project_id "$slug") || fail "Could not find $slug on CurseForge"
+if ! lookup_addon '' "$id"; then
+    project=$id
+    discover
+fi
+
+# shellcheck disable=SC2016
+update_manifest install_addon --argjson id "$id" --arg prefix "$prefix" --arg page "https://www.curseforge.com/wow/addons/$slug" '
+    if any(.curseforge == $id) then
+        map(if .curseforge == $id then del(.enabled) | .url = $page else . end)
+    else
+        . + [({name: $name, curseforge: $id, url: $page} |
+              if $prefix != $name then .prefix = $prefix end)]
+    end'
+printf '✓ %s installed and tracked by wow up\n' "$addon"

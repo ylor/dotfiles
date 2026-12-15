@@ -47,7 +47,6 @@ function fish_prompt
     set_color --bold green
     printf '%s' (path basename (prompt_pwd) | string trim -l -c .)
     set_color normal
-    # fish_git_prompt ' ❬%s❭'
     fish_git_prompt ' %s'
 
     if test $command_duration -ge $prompt_duration_threshold
