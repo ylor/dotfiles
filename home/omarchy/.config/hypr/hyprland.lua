@@ -32,7 +32,7 @@ o.window = function(match, rules)
 
     -- qconsole dims everything behind it by 0.6, so its glass would blur a
     -- near-black backdrop.
-    hl.config({ decoration = { dim_special = 0.2 } })
+    -- hl.config({ decoration = { dim_special = 0.2 } })
   end
   return window(match, rules)
 end
@@ -58,33 +58,12 @@ hl.env("VKD3D_CONFIG", "descriptor_heap")
 
 -- Window and layer rules ----------------------------------------------------
 
--- Browsers
-hl.window_rule({
-  match = { class = "^helium$" },
-  no_auto_hdr = true,
-})
-
-hl.window_rule({
-  match = { tag = "chromium-based-browser", workspace = "w[tv1]s[false]", float = false },
-  border_size = 1,
-})
-
 -- Games
 hl.window_rule({
   match = { class = "^wowb?\\.exe$" },
   fullscreen = true,
   -- Out of fullscreen it would float, since it asks for a fixed size.
   float = false,
-})
-
--- Azeroth Survivors (Bevy) panics when it can't get a frame, which happens when the
--- window is resized out of fullscreen or hidden. Keep it fullscreen and rendering.
-o.window({ initial_title = "^Azeroth Survivors$" }, {
-  fullscreen = true,
-  suppress_event = "fullscreen maximize",
-  render_unfocused = true,
-  -- Controller input doesn't reset the idle timer.
-  idle_inhibit = "always",
 })
 
 -- Blur behind Omacast's translucent card when Glassy is on.

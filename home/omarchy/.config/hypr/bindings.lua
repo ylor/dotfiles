@@ -11,14 +11,6 @@ hl.config({
   },
 })
 
--- Audio helpers -------------------------------------------------------------
-
--- Step volume onto the next multiple of 5, so a level set by hand (e.g. 37%)
--- snaps back to the 5% grid. Shell, because reading the volume in Lua blocks Hyprland.
-local read_volume = [[v=$(LC_ALL=C pactl get-sink-volume "$(omarchy-audio-output-sink)" | grep -oP '[0-9]+(?=%)' | head -n1); ]]
-local volume_up = read_volume .. [[omarchy-audio-output-volume +$((5 - v % 5))]]
-local volume_down = read_volume .. [[omarchy-audio-output-volume -$(((v + 4) % 5 + 1))]]
-
 -- Mouse controls over the middle 80% of the Omarchy bar.
 local function over_bar()
   local cursor = hl.get_cursor_pos()
@@ -132,18 +124,10 @@ o.rebind("SUPER + SHIFT + N", "Browser (private)", { omarchy = "browser --privat
 o.rebind("ALT + SPACE", "omacast launcher", hl.dsp.global("omacast:toggle"))
 o.rebind("SUPER + SPACE", "omacast launcher", hl.dsp.global("omacast:toggle"))
 o.bind(hyper .. " + SPACE", "Omarchy menu", { menu = "root" })
-o.bind(hyper .. " + RETURN", "Agent in dotfiles", "cd ~/.dotfiles && omarchy-agent --pick")
 
--- flea --default: begin. Written by `flea --default`; `flea --default off` removes the block whole.
-hl.unbind("SUPER + SHIFT + F")
-o.rebind("SUPER + E", "File manager", { launch = 'flea --gui' })
 hl.unbind("SUPER + ALT + SHIFT + F")
-o.rebind("SUPER + SHIFT + E", "File manager (cwd)", { launch = 'flea --gui "$(omarchy-cmd-terminal-cwd)"' })
--- flea --default: end.
-
--- flea --picker: begin. Written by `flea --picker`; `flea --picker off` removes the block whole.
-o.window("com.thisisgm.flea.picker", { tag = "+floating-window" })
--- flea --picker: end.
+o.rebind("SUPER + E", "File manager", { omarchy = "files" })
+o.rebind("SUPER + SHIFT + E", "File manager (cwd)", { omarchy = "files-cwd" })
 
 -- System
 o.bind(hyper .. " + L", "Lock system", "omarchy-system-lock")
@@ -151,10 +135,8 @@ o.bind(hyper .. " + L", "Lock system", "omarchy-system-lock")
 -- Audio
 o.bind(hyper .. " + A", "Switch audio output", "omarchy-audio-output-switch", { locked = true })
 o.bind(hyper .. " + V", "Volume mixer", { panel = "omarchy.audio" })
-o.rebind("XF86AudioRaiseVolume", "Volume up", volume_up, { locked = true, repeating = true })
-o.rebind("XF86AudioLowerVolume", "Volume down", volume_down, { locked = true, repeating = true })
-bar_action("mouse_up", "Volume up", volume_up)
-bar_action("mouse_down", "Volume down", volume_down)
+bar_action("mouse_up", "Volume up", "omarchy-audio-output-volume raise")
+bar_action("mouse_down", "Volume down", "omarchy-audio-output-volume lower")
 chord_button("mouse:272", "mouse:273")
 chord_button("mouse:273", "mouse:272")
 
@@ -166,8 +148,6 @@ o.rebind("SUPER + mouse_up", "Scroll active workspace backward", function() scro
 o.bind(hyper .. " + UP", "Brightness up", { brightness = "raise" }, { locked = true, repeating = true })
 o.bind(hyper .. " + DOWN", "Brightness down", { brightness = "lower" }, { locked = true, repeating = true })
 o.bind(hyper .. " + BACKSPACE", "Brightness 0%", "omarchy-brightness-display 0%", { locked = true })
-o.bind("ALT + mouse_up", "Brightness up", { brightness = "raise" }, { locked = true })
-o.bind("ALT + mouse_down", "Brightness down", { brightness = "lower" }, { locked = true })
 brightness_step("RIGHT", "Brightness step up 10%", "(p / 10 + 1) * 10")
 brightness_step("LEFT", "Brightness step down 10%", "((p + 9) / 10 - 1) * 10")
 o.bind(hyper .. " + I", "Toggle monitor input DP-1/HDMI-1", toggle_input, { locked = true })
@@ -183,12 +163,10 @@ o.rebind("SUPER + TAB", "Last window outside special workspaces", function()
 end)
 
 -- Layout
-o.rebind("SUPER + Home", "Rebalance window split", hl.dsp.layout("splitratio 1.0 exact"))
-
 -- Swap columns, not windows: Omarchy's window swap makes each take the other's width.
 o.rebind("SUPER + SHIFT + LEFT", "Move column left", hl.dsp.layout("swapcol l"))
 o.rebind("SUPER + SHIFT + RIGHT", "Move column right", hl.dsp.layout("swapcol r"))
-o.bind("SUPER + SHIFT + F", "Toggle wide column", columns.toggle_wide)
+o.rebind("SUPER + SHIFT + F", "Toggle wide column", columns.toggle_wide)
 
 o.rebind("SUPER + code:20", "Narrow column", columns.resize(-0.1, -100))
 o.rebind("SUPER + code:21", "Widen column", columns.resize(0.1, 100))

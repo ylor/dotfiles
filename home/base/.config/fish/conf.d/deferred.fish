@@ -8,8 +8,13 @@ status is-interactive || return
 # fish_prompt and loads the modules. The original runs first, so it sees the
 # real $pipestatus, and only once.
 #
-# Modules are sourced inside fish_prompt: a bare `set` or `set -x` is local
+# Modules are sourced inside a function: a bare `set` or `set -x` is local
 # to it (use `set -g` / `set -gx`), and anything printed becomes prompt text.
+# Each gets its own function, so its top-level `return` can't end the loop.
+function __deferred_source
+    source $argv[1]
+end
+
 function __deferred_arm --on-event fish_prompt
     functions -e __deferred_arm
     functions -c fish_prompt __deferred_prompt
@@ -23,7 +28,7 @@ function __deferred_arm --on-event fish_prompt
             functions -c __deferred_prompt fish_prompt
             functions -e __deferred_prompt
             for module in $__fish_config_dir/conf.d/deferred/*.fish
-                source $module
+                __deferred_source $module
             end
         end
     end

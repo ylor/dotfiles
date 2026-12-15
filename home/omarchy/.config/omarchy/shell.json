@@ -1,6 +1,6 @@
 {
   "bar": {
-    "background": "opaque",
+    "background": "glassy",
     "layout": {
       "center": [
         {
@@ -33,14 +33,10 @@
           "id": "omarchy.tray"
         },
         {
-          "id": "omarchy.agents",
-          "providers": {
-            "openrouter": {
-              "enabled": false
-            }
-          }
+          "id": "omarchy.agents"
         },
         {
+          "id": "omarchy.elsewhen",
           "cities": [
             {
               "name": "New York",
@@ -62,8 +58,7 @@
               "name": "Los Angeles",
               "zone": "America/Los_Angeles"
             }
-          ],
-          "id": "omarchy.elsewhen"
+          ]
         },
         {
           "id": "omarchy.weather"
@@ -89,8 +84,7 @@
         {
           "id": "omarchy.power"
         }
-      ],
-      "tray": []
+      ]
     },
     "position": "top"
   },
@@ -99,14 +93,10 @@
     "pinned": [
       "folio",
       "chromium",
-      "foot",
-      "omacalc",
-      "omawrite",
-      "X",
-      "YouTube"
+      "foot"
     ],
     "position": "bottom",
-    "visibility": "hidden"
+    "visibility": "first-app"
   },
   "idle": {
     "lock": 900,
