@@ -3,6 +3,7 @@
 . "$here/lib.sh"
 # shellcheck source=/dev/null
 [ ! -f "$here/.env" ] || . "$here/.env"
+check=0
 game_version=1.60.1
 interface=16001
 init_install() {
@@ -54,16 +55,6 @@ find_release() {
         ' "$tmp/release.json"
 }
 
-# TOCs may have a UTF-8 BOM and Windows line endings.
-toc_field() {
-    awk -v key="## $2:" '
-        NR == 1 { sub(/^\357\273\277/, "") }
-        index($0, key) == 1 {
-            sub(/\r$/, ""); sub(/^[^:]*:[[:space:]]*/, ""); print; exit
-        }
-    ' "$1"
-}
-
 declares_interface() {
     toc_field "$1" Interface | grep -Eq "(^|[^0-9])$interface([^0-9]|\$)"
 }
@@ -93,7 +84,11 @@ install_addon() {
             return
         fi
         if [ "$check" -eq 1 ]; then
-            status available "$installed -> ${url##*/}"
+            if [ "$installed" = new ]; then
+                status new "${url##*/}"
+            else
+                status updated "$installed → ${url##*/}"
+            fi
             return
         fi
         download
@@ -124,7 +119,7 @@ install_addon() {
     case "$installed" in
         "$latest") status ok "$latest" ;;
         new) status new "$latest" ;;
-        *) status updated "$installed -> $latest" ;;
+        *) status updated "$installed → $latest" ;;
     esac
 }
 

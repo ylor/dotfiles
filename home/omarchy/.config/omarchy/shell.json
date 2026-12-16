@@ -36,7 +36,6 @@
           "id": "omarchy.agents"
         },
         {
-          "id": "omarchy.elsewhen",
           "cities": [
             {
               "name": "New York",
@@ -58,7 +57,8 @@
               "name": "Los Angeles",
               "zone": "America/Los_Angeles"
             }
-          ]
+          ],
+          "id": "omarchy.elsewhen"
         },
         {
           "id": "omarchy.weather"
@@ -84,7 +84,8 @@
         {
           "id": "omarchy.power"
         }
-      ]
+      ],
+      "tray": []
     },
     "position": "top"
   },
@@ -92,8 +93,8 @@
     "background": "auto",
     "pinned": [
       "folio",
-      "chromium",
-      "foot"
+      "com.mitchellh.ghostty",
+      "chromium"
     ],
     "position": "bottom",
     "visibility": "first-app"

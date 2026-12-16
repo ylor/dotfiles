@@ -1,23 +1,44 @@
 # shellcheck disable=SC2034
 # Shared helpers for the wow commands. Sourced, not run.
 
-check=0
+prog="wow ${0##*/}"
 forever=
+arg=
+# Each command sets these before parsing: its synopsis and description for
+# --help, extra option lines and its argument's name.
+synopsis=
+about=
+options=
+arg_name=
+
+# A command with options of its own redefines this to handle them,
+# returning 1 for any it doesn't know.
+opt() { return 1; }
 
 usage() {
+    printf 'Usage: wow %s\n\n%s\n\nOptions:\n' "$synopsis" "$about"
+    [ -z "$options" ] || printf '%s\n' "$options"
     printf '%s\n' \
-        'Usage: wow [play] [--forever-dir PATH]             Update addons, then launch through Battle.net' \
-        '       wow up [--check] [--forever-dir PATH]      Install or update addons (--check previews)' \
-        '       wow add [--forever-dir PATH]               Install an addon from a CurseForge URL' \
-        '       wow ls [--forever-dir PATH]                List installed addons (alias: wow rm)' \
-        '       wow rm [--forever-dir PATH]                Select an installed addon to remove' \
-        '       wow toons [--forever-dir PATH]             List characters, copy to clipboard' \
-        'After addons, run /reload in game to load updates. Addon settings are preserved.'
+        '  --forever-dir PATH   Use this Forever install (default: auto-detect)' \
+        '  -h, --help           Show this help'
 }
 
 fail() {
-    printf 'Error: %s\n' "$*" >&2
+    printf '%s%s\n' "${prog:+$prog: }" "$*" >&2
     exit 1
+}
+
+usage_error() {
+    printf '%s: %s\nRun '"'"'%s --help'"'"' for usage.\n' "$prog" "$*" "$prog" >&2
+    exit 2
+}
+
+# Gum draws on the terminal, so it needs one even when stdout is piped.
+need_prompt() {
+    if ! [ -t 2 ] || ! (: </dev/tty) 2>/dev/null; then
+        usage_error "$1"
+    fi
+    command -v gum >/dev/null || fail 'Required command not found: gum'
 }
 
 # Keep a whole menu on one alternate screen, including its inline Gum prompts.
@@ -30,26 +51,26 @@ fullscreen() (
     "$@"
 )
 
-# Parses the flags every command shares. Sets $check and $forever.
+# Parses the options every command shares, and passes the rest to opt.
+# Sets $forever and $arg.
 parse_args() {
     while [ "$#" -gt 0 ]; do
         case "$1" in
-            --check)
-                [ "${0##*/}" = up ] || fail '--check only applies to wow up'
-                check=1
-                ;;
             --forever-dir)
-                [ "$#" -ge 2 ] || fail '--forever-dir needs a path'
+                [ "$#" -ge 2 ] || usage_error '--forever-dir needs a path'
                 forever=$2
                 shift
                 ;;
+            --forever-dir=*) forever=${1#*=} ;;
             -h | --help)
                 usage
                 exit 0
                 ;;
+            -*) opt "$1" || usage_error "Unknown option: $1" ;;
             *)
-                usage >&2
-                exit 2
+                [ -n "$arg_name" ] || usage_error "Unexpected argument: $1"
+                [ -z "$arg" ] || usage_error "Only one $arg_name can be given"
+                arg=$1
                 ;;
         esac
         shift
@@ -58,20 +79,21 @@ parse_args() {
 
 # Sets $forever to the game's _forever_ folder unless --forever-dir gave it.
 find_forever() {
-    [ -z "$forever" ] || return 0
-    found=
+    if [ -n "$forever" ]; then
+        [ -d "$forever" ] || fail "No Forever install at $forever"
+        return 0
+    fi
+    set --
     for game in "$HOME"/Games/*/drive_c/Program\ Files*/World\ of\ Warcraft/_forever_ \
         "$HOME"/.wine/drive_c/Program\ Files*/World\ of\ Warcraft/_forever_; do
-        [ -d "$game" ] || continue
-        found="$found$game
-"
-        forever=$game
+        [ ! -d "$game" ] || set -- "$@" "$game"
     done
-    [ -n "$forever" ] || fail 'No Forever install found; use --forever-dir'
-    if [ "$(printf '%s' "$found" | wc -l)" -gt 1 ]; then
-        printf '%s' "$found" >&2
+    [ "$#" -gt 0 ] || fail 'No Forever install found; use --forever-dir'
+    if [ "$#" -gt 1 ]; then
+        printf '%s\n' "$@" >&2
         fail 'Multiple Forever installs found; use --forever-dir with one of the above'
     fi
+    forever=$1
 }
 
 # The manifest is symlinked into the dotfiles. Replace the target, not the link.
@@ -125,12 +147,21 @@ manifest_rows() {
     ' "$1"
 }
 
+# Split one manifest row into $addon, $project, $prefix and $repo.
+read_row() {
+    read -r addon project prefix repo <<EOF
+$1
+EOF
+}
+
 # Look up by folder (rm) or project ID (add).
 lookup_addon() {
-    read -r addon project prefix repo <<EOF
-$(manifest_rows "$manifest" "$@")
-EOF
+    read_row "$(manifest_rows "$manifest" "$@")"
     [ -n "$addon" ]
+}
+
+term_lines() {
+    tput lines 2>/dev/null || echo 24
 }
 
 tracked() {
@@ -150,3 +181,44 @@ update_manifest() (
     "$action"
     mv "$candidate" "$manifest"
 )
+
+# TOCs may have a UTF-8 BOM and Windows line endings.
+toc_field() {
+    awk -v key="## $2:" '
+        NR == 1 { sub(/^\357\273\277/, "") }
+        index($0, key) == 1 {
+            sub(/\r$/, ""); sub(/^[^:]*:[[:space:]]*/, ""); print; exit
+        }
+    ' "$1"
+}
+
+# Show each installation once. A module belongs to the addon that recorded
+# it, even when it has a TOC of its own.
+installed_addons() {
+    names=$(jq -r '.[].name' "$manifest")
+    set --
+    {
+        for path in "$addons_dir"/*; do
+            [ -d "$path" ] && [ ! -L "$path" ] || continue
+            addon_paths "${path##*/}"
+            [ -f "$toc" ] || continue
+            printf '+%s\n' "${path##*/}"
+            [ -f "$folders_file" ] && [ ! -L "$folders_file" ] || continue
+            case "
+$names
+" in
+                *"
+${path##*/}
+"*) set -- "$@" "$folders_file" ;;
+            esac
+        done
+        # The record sits in the main folder, so its parent names the main addon.
+        [ "$#" -eq 0 ] ||
+            awk '{ n = split(FILENAME, part, "/"); if ($0 != part[n - 1]) print "-" $0 }' "$@"
+    } | awk '
+        { name = substr($0, 2) }
+        /^-/ { module[name] = 1; next }
+        { installed[name] = 1 }
+        END { for (name in installed) if (!module[name]) print name }
+    ' | sort -f
+}

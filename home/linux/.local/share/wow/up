@@ -3,23 +3,45 @@ set -eu
 here=$(dirname "$0")
 # shellcheck source=install.sh
 . "$here/install.sh"
+synopsis='up [options]'
+about='Install and update the addons listed in addons.json.
+Run /reload in game to load updated addons. Addon settings are kept.'
+options='  -n, --dry-run        Only show what would change'
+opt() {
+    case "$1" in
+        -n | --dry-run | --check) check=1 ;;
+        *) return 1 ;;
+    esac
+}
 init_install "$@"
 trap 'rm -rf "$tmp"' EXIT
 export tmp addons_dir manifest
 manifest_rows "$manifest" >"$tmp/jobs"
 
+# A dim spinner (gum's default dot frames), one turn a second. The text stays
+# on one addon until it is done and changes at most once a second, so it can
+# be read instead of flickering.
 spin() {
     cols=$(tput cols 2>/dev/null || echo 80)
+    verb=Updating
+    [ "$check" -eq 0 ] || verb=Checking
+    shown=
     while :; do
-        for frame in ⠋ ⠙ ⠸ ⠴; do
+        if [ -z "$shown" ] || [ ! -f "$tmp/$shown/busy" ]; then
+            set -- "$tmp"/*/busy
+            shown=
+            [ ! -f "$1" ] || shown=${1%/busy}
+            shown=${shown##*/}
+        fi
+        activity=
+        [ -z "$shown" ] || read -r _ activity 2>/dev/null <"$tmp/$shown/busy" || :
+        for frame in ⣾ ⣽ ⣻ ⢿ ⡿ ⣟ ⣯ ⣷; do
             set -- "$tmp"/*/result
             done_count=0
             [ ! -f "$1" ] || done_count=$#
-            set -- "$tmp"/*/busy
-            activity=
-            [ ! -f "$1" ] || read -r activity 2>/dev/null <"$1" || :
-            printf '\r\033[K%.*s' "$((cols - 1))" "$frame $done_count/$total checked${activity:+ · $activity}"
-            sleep 0.08
+            printf '\r\033[K\033[2m%.*s\033[0m' "$((cols - 1))" \
+                "$frame $verb addons $done_count/$total${activity:+ · $activity}"
+            sleep 0.125
         done
     done
 }
@@ -27,41 +49,50 @@ spin() {
 total=$(wc -l <"$tmp/jobs")
 (
     if [ -t 1 ]; then
+        printf '\033[?25l'
         spin &
         spinner=$!
-        trap 'kill "$spinner" 2>/dev/null || :; printf "\r\033[K"' EXIT
+        trap 'kill "$spinner" 2>/dev/null || :; printf "\r\033[K\033[?25h"' EXIT
+        # Exit on Ctrl-C too, so the trap above gives the cursor back.
+        trap 'exit 130' INT TERM
     fi
     # 123 means a worker failed. Report its log alongside the other results.
     xargs -r -P 8 -d '\n' -n 1 sh "$here/worker.sh" "$check" <"$tmp/jobs" ||
         [ "$?" -eq 123 ] || fail 'Could not run addon updates'
 )
 
+installed_word=installed
+[ "$check" -eq 0 ] || installed_word='to install'
 # Format once, in manifest order. Piped output omits unchanged addons.
-changed=0 failed=0
+installs=0 updates=0 failed=0
 last_group=
 while read -r addon project _; do
     if ! read -r state text <"$tmp/$addon/result"; then
         state=failed
-        text=$(grep . "$tmp/$addon/log" | tail -n 1 | sed 's/^Error: //')
+        text=$(grep . "$tmp/$addon/log" | tail -n 1)
         text=${text:-unknown error}
     fi
-    mark=✓
     case "$state" in
         ok)
             [ -t 1 ] || continue
+            mark=✓
             case "$text" in
                 unversioned) text='up to date (no version number)' ;;
                 *) text="$text up to date" ;;
             esac
             ;;
-        failed)
-            mark=✗
-            failed=$((failed + 1))
+        new)
+            mark=+
+            installs=$((installs + 1))
+            text="$text $installed_word"
+            ;;
+        updated)
+            mark=↑
+            updates=$((updates + 1))
             ;;
         *)
-            changed=$((changed + 1))
-            [ "$state" != new ] || text="$text installed"
-            [ "$state" != available ] || mark=↑
+            mark=✗
+            failed=$((failed + 1))
             ;;
     esac
     group=CurseForge
@@ -73,17 +104,17 @@ while read -r addon project _; do
     printf '%s %s\t%s\n' "$mark" "$addon" "$text" >>"$tmp/table"
 done <"$tmp/jobs"
 
+# Changes still to apply are yellow, changes made are green.
+color=2
+[ "$check" -eq 0 ] || color=3
 if [ -s "$tmp/table" ]; then
     if [ -t 1 ]; then
-        column -t -s "$(printf '\t')" <"$tmp/table" | while IFS= read -r row; do
-            case "$row" in
-                ✗*) gum style --foreground 1 "$row" ;;
-                ↑*) gum style --foreground 3 "$row" ;;
-                ✓*'up to date'*) gum style --faint "$row" ;;
-                ✓*) gum style --foreground 2 "$row" ;;
-                *) gum style --bold "$row" ;;
-            esac
-        done
+        column -t -s "$(printf '\t')" <"$tmp/table" | awk -v color="$color" '
+            /^✗/ { style = "31" }
+            /^[+]/ || /^↑/ { style = "3" color }
+            /^✓/ { style = "2" }
+            !/^(✗|[+]|↑|✓)/ { style = "1" }
+            { print "\033[" style "m" $0 "\033[0m" }'
     else
         sed 's/\t/: /' "$tmp/table"
     fi
@@ -93,29 +124,27 @@ say() {
     if [ -t 1 ]; then gum style --foreground "$1" "$2"; else printf '%s\n' "$2"; fi
 }
 
+changed=$((installs + updates))
 current=$((total - changed - failed))
 if [ "$current" -eq "$total" ]; then
     say 2 "All $current addons up to date"
     exit 0
 fi
 summary=
-color=2
-if [ "$changed" -gt 0 ]; then
-    summary="Updated $changed addon(s)"
-    if [ "$check" -eq 1 ]; then
-        summary="$changed update(s) available"
-        color=3
-    fi
-fi
-if [ "$failed" -gt 0 ]; then
-    summary="${summary:+$summary, }$failed failed"
+part() { summary="${summary:+$summary, }$1"; }
+updated_word=updated
+[ "$check" -eq 0 ] || updated_word='to update'
+[ "$installs" -eq 0 ] || part "$installs $installed_word"
+[ "$updates" -eq 0 ] || part "$updates $updated_word"
+[ "$current" -eq 0 ] || part "$current up to date"
+[ "$failed" -eq 0 ] || {
+    part "$failed failed"
     color=1
-fi
-[ "$current" -eq 0 ] || summary="$summary, $current up to date"
+}
 say "$color" "$summary"
 if [ "$changed" -gt 0 ]; then
     if [ "$check" -eq 1 ]; then
-        say 3 'Run wow up to install'
+        say 3 'Run wow up to apply'
     elif pgrep -fi '_forever_.*\.exe' >/dev/null; then
         say 3 'WoW Forever is running; /reload in game to load updated addons'
     fi

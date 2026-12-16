@@ -1,0 +1,32 @@
+# wow ls: list installed addons with their version and source.
+set -eu
+
+here=$(dirname "$0")
+# shellcheck source=lib.sh
+. "$here/lib.sh"
+synopsis='ls [options]'
+about='List installed addons with their version and source.
+Sources: CurseForge and Local are kept up to date by wow up; Manual addons are not.'
+init_addons "$@"
+
+# The manifest's sources come first, then one name and version per addon.
+rows=$({
+    jq -r '.[] | [.name, (if .local == true then "Local" else "CurseForge" end)] | @tsv' "$manifest"
+    printf -- '--\n'
+    installed_addons | while IFS= read -r name; do
+        addon_paths "$name"
+        version=$(toc_field "$toc" Version)
+        printf '%s\t%s\n' "$name" "${version:--}"
+    done
+} | awk -F '\t' -v OFS='\t' '
+    !listed { if ($0 == "--") listed = 1; else source[$1] = $2; next }
+    { print $1, $2, ($1 in source ? source[$1] : "Manual") }')
+
+if [ -z "$rows" ]; then
+    printf 'No addons installed.\n' >&2
+elif [ -t 1 ]; then
+    printf 'Addon\tVersion\tSource\n%s\n' "$rows" | column -t -s "$(printf '\t')" |
+        awk 'NR == 1 { print "\033[1m" $0 "\033[0m"; next } 1'
+else
+    printf '%s\n' "$rows"
+fi

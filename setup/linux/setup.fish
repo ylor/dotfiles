@@ -66,8 +66,4 @@ true
 #     systemctl is-enabled --quiet gigabyte-suspend-workaround.service; or sudo systemctl enable gigabyte-suspend-workaround.service; or return
 # end
 
-# # GPU
-# command -q lact; or sudo pacman -S --needed --noconfirm lact; or return
-# systemctl is-enabled --quiet lactd; and systemctl is-active --quiet lactd; or sudo systemctl enable --now lactd; or return
-
 # dfs-success "Linux"

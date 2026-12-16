@@ -113,12 +113,16 @@ upstream() {
 }
 
 # A merge's first parent can be the patch branch rather than the shipped build.
+# Print the pkgrel and recipe path of the parent holding the previous release,
+# which must be older than rel but no older than the installed stop release.
 release_parent() {
-  local sha=$1 path=$2 rel=$3 parent file
+  local sha=$1 path=$2 rel=$3 stop=$4 parent file prev
   for parent in '~1' '^2'; do
     file=$(source_path "$recipes/$sha$parent/$path") || return 1
-    grep -Fxq "pkgrel=$rel" "$file" || continue
-    echo "$file"
+    prev=$(sed -n 's/^pkgrel=//p' "$file")
+    [[ $prev =~ ^[0-9]+(\.[0-9]+)*$ ]] || continue
+    (($(vercmp "$prev" "$rel") < 0 && $(vercmp "$prev" "$stop") >= 0)) || continue
+    echo "$prev $file"
     return
   done
   return 1
@@ -126,29 +130,41 @@ release_parent() {
 
 # The packaging repository has no per-build tags. Walk backwards from the
 # install date, requiring an exact version for every intervening pkgrel.
+# Dotted pkgrels (1.4 -> 1.5) are minor rebuilds, so each step takes the
+# previous release from the recipe's parent rather than subtracting one.
 revisions() {
   local name=$1 old=$2 new=$3 until=$4
-  local rel=${new##*-} stop=${old##*-} sha subject history before after diff
+  local rel=${new##*-} stop=${old##*-} sha subject history before after diff parent
   local rebuild="Rebuild against updated dependencies:"
+  # PKGBUILDs keep the epoch in its own field, so pkgver never carries it.
+  local ver=${new%-*}
+  ver=${ver#*:}
   local path=pkgbuilds/$name/PKGBUILD
-  [[ $rel =~ ^[0-9]+$ && $stop =~ ^[0-9]+$ && $rel -gt $stop ]] || return 1
+  [[ $rel =~ ^[0-9]+(\.[0-9]+)*$ && $stop =~ ^[0-9]+(\.[0-9]+)*$ ]] || return 1
+  (($(vercmp "$rel" "$stop") > 0)) || return 1
   history=$(source_path "$api/$packaging/commits?path=$path&until=$until&per_page=30") || return 1
   history=$(jq -er '.[] | [.sha,.commit.message | split("\n")[0]] | @tsv' "$history") || return 1
   while IFS=$'\t' read -r sha subject; do
+    after=
     if [[ $subject == "$rebuild"* ]]; then
-      [[ $subject == "$rebuild $name ${new%-*}-$rel" ]] || continue
+      [[ $subject == "$rebuild $name ${new%-*}-$rel" ||
+         $subject == "$rebuild $name $ver-$rel" ]] || continue
     else
       after=$(source_path "$recipes/$sha/$path") || return 1
       grep -Fxq "pkgrel=$rel" "$after" || continue
-      grep -Fxq "pkgver=${new%-*}" "$after" || return 1
-      before=$(release_parent "$sha" "$path" "$((rel - 1))") || return 1
+      grep -Fxq "pkgver=$ver" "$after" || return 1
+    fi
+    parent=$(release_parent "$sha" "$path" "$rel" "$stop") || return 1
+    before=${parent#* }
+    if [[ -n ${after:-} ]]; then
       diff=$(diff -U0 "$before" "$after" | grep -E '^[+-][^+-]' | grep -vE '^[+-]pkgrel=')
       if [[ -n $diff ]]; then
         printf '%s\n%.1400s\n' "$subject" "$diff"
         echo "$name $github/$packaging/commit/$sha" >>links
       fi
     fi
-    ((--rel == stop)) && return 0
+    rel=${parent%% *}
+    (($(vercmp "$rel" "$stop") == 0)) && return 0
   done <<<"$history"
   return 1
 }

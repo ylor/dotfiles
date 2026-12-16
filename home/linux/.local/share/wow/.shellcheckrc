@@ -1,4 +1,4 @@
-# Variables set by lib.sh (forever, check) look unassigned in the commands.
+# Variables set by lib.sh and install.sh (forever, arg, check) look unassigned in the commands.
 source-path=SCRIPTDIR
 external-sources=true
 disable=SC2154

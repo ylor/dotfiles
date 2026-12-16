@@ -1,12 +1,12 @@
-# One wow up job. xargs passes the check flag and one validated manifest row.
+# One wow up job. xargs passes the dry-run flag and one validated manifest row.
 set -eu
 here=$(dirname "$0")
 # shellcheck source=install.sh
 . "$here/install.sh"
+# up shows these errors beside the addon's name, so they need no prefix.
+prog=
 check=$1
-read -r addon project prefix repo <<EOF
-$2
-EOF
+read_row "$2"
 tmp=$tmp/$addon
 mkdir "$tmp"
 exec 2>"$tmp/log"
@@ -30,14 +30,20 @@ src=${XDG_DATA_HOME:-$HOME/.local/share}/wow-addons/$addon
 dest=$addons_dir/$addon
 declares_interface "$src/$addon.toc" || fail "$addon: expected Interface $interface"
 [ ! -L "$dest" ] || fail "Refusing to sync into symlink: $dest"
+fresh=0
+[ -d "$dest" ] || fresh=1
 # Follow symlinks into the dotfiles. Use the same comparison for checks and syncs.
 set -- -aLc --delete --itemize-changes
 [ "$check" -eq 0 ] || set -- "$@" --dry-run
 changes=$(rsync "$@" -- "$src/" "$dest/")
+version=$(toc_field "$src/$addon.toc" Version)
+version=${version:-unversioned}
 if [ -z "$changes" ]; then
-    status ok "$(toc_field "$src/$addon.toc" Version)"
+    status ok "$version"
+elif [ "$fresh" -eq 1 ]; then
+    status new "$version"
 elif [ "$check" -eq 1 ]; then
-    status available changed
+    status updated 'files changed'
 else
-    status updated copied
+    status updated 'files synced'
 fi

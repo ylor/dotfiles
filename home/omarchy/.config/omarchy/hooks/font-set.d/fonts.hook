@@ -1,0 +1,23 @@
+#!/bin/bash
+
+# Sans: Katagami Sans > Geist > the font being set. Serif: Katagami Serif > the
+# font being set. Omarchy already makes monospace the font being set. Fontconfig
+# skips fonts that aren't installed; apps below just ask for the generic names.
+mkdir -p ~/.config/fontconfig/conf.d
+cat >~/.config/fontconfig/conf.d/60-font-set.conf <<XML
+<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+<fontconfig>
+  <match><test name="family"><string>sans-serif</string></test><edit name="family" mode="prepend_first" binding="strong"><string>Katagami Sans</string><string>Geist</string><string>$1</string></edit></match>
+  <match><test name="family"><string>serif</string></test><edit name="family" mode="prepend_first" binding="strong"><string>Katagami Serif</string><string>$1</string></edit></match>
+</fontconfig>
+XML
+
+gsettings set org.gnome.desktop.interface font-name "Sans 11"
+gsettings set org.gnome.desktop.interface document-font-name "Serif 12"
+gsettings set org.gnome.desktop.interface monospace-font-name "Monospace 11"
+
+qt=$(realpath ~/.config/qtengine/config.json)
+jq '.theme.font.family = "sans-serif" | .theme.fontFixed.family = "monospace"' "$qt" >"$qt.tmp" && mv "$qt.tmp" "$qt"
+
+printf 'font_family = sans-serif\nfont_family_monospace = monospace\n' >~/.config/hypr/hyprtoolkit.conf

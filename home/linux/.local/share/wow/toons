@@ -1,16 +1,36 @@
-# wow toons: list characters and copy them to the clipboard.
+# wow toons: list characters, optionally copying them to the clipboard.
 set -eu
 
 here=$(dirname "$0")
 # shellcheck source=lib.sh
 . "$here/lib.sh"
+synopsis='toons [options]'
+about='List the characters that have logged in on this install.
+Deleted characters still show: WoW never removes their folders.'
+options='  -c, --copy           Also copy the list to the clipboard'
+copy=0
+opt() {
+    case "$1" in
+        -c | --copy) copy=1 ;;
+        *) return 1 ;;
+    esac
+}
 parse_args "$@"
-
-# Prints character names (sorted, "-" replaced by a space) and copies them to the clipboard.
-# Names come from the WTF folders, which WoW never cleans up, so deleted characters still show.
 find_forever
-# Layout: WTF/Account/<account>/<realm>/<character>
-names=$(find "$forever/WTF/Account" -mindepth 3 -maxdepth 3 -type d ! -name SavedVariables \
-    -printf '%f\n' | tr '-' ' ' | sort -fu)
+
+# Layout: WTF/Account/<account>/<realm>/<First-Last>. Printed as "First Last".
+accounts=$forever/WTF/Account
+names=
+[ ! -d "$accounts" ] ||
+    names=$(find "$accounts" -mindepth 3 -maxdepth 3 -type d ! -name SavedVariables \
+        -printf '%f\n' | tr '-' ' ' | sort -fu)
+if [ -z "$names" ]; then
+    printf 'No characters yet: log in once to create them.\n' >&2
+    exit 0
+fi
 printf '%s\n' "$names"
-printf '%s' "$names" | wl-copy >/dev/null 2>&1
+if [ "$copy" -eq 1 ]; then
+    printf '%s' "$names" | wl-copy >/dev/null 2>&1 ||
+        fail 'Could not copy to the clipboard (is wl-copy installed?)'
+    printf 'Copied %s characters to the clipboard\n' "$(printf '%s\n' "$names" | wc -l)" >&2
+fi

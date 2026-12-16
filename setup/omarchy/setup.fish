@@ -4,6 +4,9 @@ command -q ghostty; or omarchy default terminal --install ghostty
 command -q ladybird; or omarchy install browser ladybird; or return $status
 command -q zen-browser; or omarchy default browser --install zen
 command -q trash; or omarchy pkg add trash-cli
+omarchy pkg add lact; or return $status
+omarchy pkg aur add ttf-geist-serif ttf-katagami; or return $status
+command -q rex; or curl -fsSL https://pkgs.superlogical.com/rex/install.sh | sh; or return $status
 # command -q flea; or omarchy pkg add flea && flea --default >/dev/null
 # flea --ui-state | string match -q '*"keys": "mac"*'; or flea --ui-state '{"keys":"mac"}' >/dev/null; or return $status
 omarchy plugin list | grep -q typecraft.omacast; or omarchy plugin add https://github.com/typecraft-dev/oma-cast.git --enable --yes; or return $status

@@ -3,15 +3,51 @@
 set -eu
 
 here=$(dirname "$(readlink -f "$0")")
+
+usage() {
+    printf '%s\n' \
+        'Usage: wow [COMMAND] [options]' \
+        '' \
+        'Commands:' \
+        '  play          Update addons, then launch WoW Forever (default)' \
+        '  up            Install and update addons' \
+        '  add [URL]     Install an addon from CurseForge' \
+        '  rm [ADDON]    Remove an addon' \
+        '  ls            List installed addons' \
+        '  toons         List your characters' \
+        '' \
+        'Options:' \
+        '  --forever-dir PATH   Use this Forever install (default: auto-detect)' \
+        '  -h, --help           Show help; wow COMMAND --help shows its options' \
+        '' \
+        'After updating addons, run /reload in game to load them. Addon settings are kept.'
+}
+
 cmd=play
 case "${1:-}" in
-    ls)
-        cmd='rm'
-        shift
+    -h | --help)
+        usage
+        exit 0
         ;;
-    play | up | add | rm | toons)
+    help)
+        [ "$#" -gt 1 ] || {
+            usage
+            exit 0
+        }
+        cmd=$2
+        set -- --help
+        ;;
+    '' | -*) ;;
+    *)
         cmd=$1
         shift
+        ;;
+esac
+case "$cmd" in
+    play | up | add | rm | ls | toons) ;;
+    *)
+        printf "wow: unknown command '%s'\nRun 'wow --help' for usage.\n" "$cmd" >&2
+        exit 2
         ;;
 esac
 exec sh "$here/../share/wow/$cmd" "$@"

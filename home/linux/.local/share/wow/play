@@ -4,13 +4,35 @@ set -eu
 here=$(dirname "$0")
 # shellcheck source=lib.sh
 . "$here/lib.sh"
+synopsis='[play] [options]'
+about='Update addons, then launch WoW Forever through Battle.net.
+Without a terminal (as from the app launcher), output goes to
+~/.local/state/wow/play.log and failures show as desktop notifications.'
 parse_args "$@"
+
+# Notifications are only for runs without a terminal, which have a log.
+log=
+notify() {
+    [ -n "$log" ] || return 0
+    notify-send -a 'World of Warcraft: Forever' -i wowf-symbol "$1" "$2" >/dev/null 2>&1 || :
+}
+if [ ! -t 2 ]; then
+    log=${XDG_STATE_HOME:-$HOME/.local/state}/wow/play.log
+    mkdir -p "${log%/*}"
+    exec >"$log" 2>&1
+    # The last line of the log becomes the notification, so leave off the prefix.
+    prog=
+    trap 'status=$?; [ "$status" -eq 0 ] || notify "WoW did not start" "$(tail -n 1 "$log")"' EXIT
+fi
 # Taken now, before the addon update, so switching away during it doesn't change it.
-workspace=$(hyprctl activeworkspace -j 2>/dev/null | jq -r .id)
+workspace=$(hyprctl activeworkspace -j 2>/dev/null | jq -r .id 2>/dev/null) || workspace=
 
 find_forever
 # Update addons first. A failure doesn't block the launch.
-sh "$here/up" --forever-dir "$forever" || printf 'Addon update failed; launching anyway\n' >&2
+if ! sh "$here/up" --forever-dir "$forever"; then
+    printf 'Addon update failed; launching anyway\n' >&2
+    notify 'Some addons failed to update' "Launching anyway. Run wow up for details."
+fi
 prefix=${forever%%/drive_c/*}
 launcher=$prefix/drive_c/Program\ Files\ \(x86\)/Battle.net/Battle.net.exe
 logs=$prefix/drive_c/users/steamuser/AppData/Local/Battle.net/Logs

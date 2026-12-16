@@ -3,9 +3,12 @@ set -eu
 here=$(dirname "$0")
 # shellcheck source=install.sh
 . "$here/install.sh"
+synopsis='add [URL] [options]'
+about='Install an addon from its CurseForge page and track it in addons.json.
+Asks for the URL when none is given.'
+arg_name=URL
 init_install "$@"
 trap 'rm -rf "$tmp"' EXIT
-command -v gum >/dev/null || fail 'Required command not found: gum'
 
 status() {
     [ "$1" != busy ] || printf '%s…\n' "$2"
@@ -44,24 +47,35 @@ discover() {
         *)
             # Gum counts only options in --height. Its header, pager and help
             # take five more rows, which can push the cursor offscreen.
-            lines=$(tput lines 2>/dev/null || echo 24)
+            need_prompt "Several main folders in this release ($*); run in a terminal to choose one"
+            lines=$(term_lines)
             addon=$(fullscreen gum choose --height "$((lines > 5 ? lines - 5 : 1))" \
-                --select-if-one --header 'Choose the main addon folder' "$@") || exit 0
+                --select-if-one --header 'Choose the main addon folder' "$@") || exit 130
             ;;
     esac
     ! tracked "$addon" || fail "$addon is already tracked under another source"
     [ ! -e "$addons_dir/$addon" ] || fail "Folder already in use: $addon"
 }
 
-page=
-header='Paste a CurseForge addon URL'
-while :; do
-    page=$(fullscreen gum input --header "$header" --value "$page" --placeholder 'https://www.curseforge.com/wow/addons/…') || exit 0
-    slug=$(printf '%s\n' "$page" | sed -nE \
-        's|^[[:space:]]*(https?://)?(www\.)?curseforge\.com/wow/addons/([a-zA-Z0-9_-]+)([/?#].*)?[[:space:]]*$|\3|p')
-    [ -z "$slug" ] || break
-    header='Expected a URL like https://www.curseforge.com/wow/addons/auctionator'
-done
+example=https://www.curseforge.com/wow/addons/auctionator
+slug_of() {
+    printf '%s\n' "$1" | sed -nE \
+        's|^[[:space:]]*(https?://)?(www\.)?curseforge\.com/wow/addons/([a-zA-Z0-9_-]+)([/?#].*)?[[:space:]]*$|\3|p'
+}
+if [ -n "$arg" ]; then
+    slug=$(slug_of "$arg")
+    [ -n "$slug" ] || usage_error "Not a CurseForge addon URL: $arg (expected one like $example)"
+else
+    need_prompt 'Give the addon URL when not running in a terminal'
+    page=
+    header='Paste a CurseForge addon URL'
+    while :; do
+        page=$(fullscreen gum input --header "$header" --value "$page" --placeholder 'https://www.curseforge.com/wow/addons/…') || exit 130
+        slug=$(slug_of "$page")
+        [ -z "$slug" ] || break
+        header="Expected a URL like $example"
+    done
+fi
 printf 'Looking up %s…\n' "$slug"
 id=$(project_id "$slug") || fail "Could not find $slug on CurseForge"
 if ! lookup_addon '' "$id"; then
