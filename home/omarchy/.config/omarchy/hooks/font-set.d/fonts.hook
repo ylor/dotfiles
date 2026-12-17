@@ -1,15 +1,23 @@
 #!/bin/bash
 
-# Sans: Katagami Sans > Geist > the font being set. Serif: Katagami Serif > the
-# font being set. Omarchy already makes monospace the font being set. Fontconfig
+# Sans: Geist > Katagami Sans > the font being set. Serif: Geist Serif > Katagami Serif >
+# the font being set. Omarchy already makes monospace the font being set. Fontconfig
 # skips fonts that aren't installed; apps below just ask for the generic names.
+# The system UI names get the sans list too: Ladybird uses whatever fontconfig
+# returns for -apple-system, the first font in many sites' CSS (Liberation Sans).
 mkdir -p ~/.config/fontconfig/conf.d
+sans="<string>Geist</string><string>Katagami Sans</string><string>$1</string>"
 cat >~/.config/fontconfig/conf.d/60-font-set.conf <<XML
 <?xml version="1.0"?>
 <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
 <fontconfig>
-  <match><test name="family"><string>sans-serif</string></test><edit name="family" mode="prepend_first" binding="strong"><string>Katagami Sans</string><string>Geist</string><string>$1</string></edit></match>
-  <match><test name="family"><string>serif</string></test><edit name="family" mode="prepend_first" binding="strong"><string>Katagami Serif</string><string>$1</string></edit></match>
+  <match><test name="family"><string>sans-serif</string></test><edit name="family" mode="prepend_first" binding="strong">$sans</edit></match>
+  <match><test name="family"><string>system-ui</string></test><edit name="family" mode="prepend_first" binding="strong">$sans</edit></match>
+  <match><test name="family"><string>-apple-system</string></test><edit name="family" mode="prepend_first" binding="strong">$sans</edit></match>
+  <match><test name="family"><string>BlinkMacSystemFont</string></test><edit name="family" mode="prepend_first" binding="strong">$sans</edit></match>
+  <match><test name="family"><string>serif</string></test><edit name="family" mode="prepend_first" binding="strong"><string>Geist Serif</string><string>Katagami Serif</string><string>$1</string></edit></match>
+  <!-- Geist Serif's heart, square and triangle dot variants also call themselves Geist Serif Regular. -->
+  <selectfont><rejectfont><glob>/usr/share/fonts/TTF/GeistSerif-Heart.ttf</glob><glob>/usr/share/fonts/TTF/GeistSerif-Square.ttf</glob><glob>/usr/share/fonts/TTF/GeistSerif-Triangle.ttf</glob></rejectfont></selectfont>
 </fontconfig>
 XML
 
