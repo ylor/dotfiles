@@ -48,7 +48,6 @@ local function WindowFloat(win, scale)
     end)
 end
 
-
 -- window management
 
 function WindowCenter(win)
@@ -100,36 +99,6 @@ end
 
 MoveWindowLeftScreen = moveWindowToScreen("toWest")
 MoveWindowRightScreen = moveWindowToScreen("toEast")
-
-function AppZen()
-    local screen = hs.screen.mainScreen()
-    local focused = hs.window.focusedWindow()
-    local visible = hs.fnutils.filter(hs.window.visibleWindows(), function(w) return w:screen() == screen end)
-
-    if #visible > 1 and focused then
-        local focusedApp = focused:application()
-        local hidden = {}
-        for _, win in ipairs(visible) do
-            if win ~= focused then
-                local app = win:application()
-                if app == focusedApp then
-                    win:minimize()
-                elseif not hidden[app] then
-                    app:hide()
-                    hidden[app] = true
-                end
-            end
-        end
-    else
-        for _, app in ipairs(hs.application.runningApplications()) do
-            if app:isHidden() then app:unhide() end
-        end
-        for _, win in ipairs(hs.window.minimizedWindows()) do
-            win:unminimize()
-        end
-        focused:focus()
-    end
-end
 
 -- extensions
 

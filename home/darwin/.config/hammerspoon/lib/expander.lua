@@ -1,6 +1,6 @@
 local hs = hs ---@diagnostic disable-line: undefined-global
 
-local email = Work and "cnJleWVzQHBhcGEuY29t" or "cm9seXJleWVzQG1lLmNvbQo=ˆ"
+local email = Work and "cnJleWVzQHBhcGEuY29t" or "cm9seXJleWVzQG1lLmNvbQ=="
 
 local triggers = {
 	["@@"] = hs.base64.decode(email),
@@ -35,11 +35,6 @@ local RESET_KEYCODES = {
 	[hs.keycodes.map.down] = true,
 }
 
-local function resetBuffer()
-	buffer = ""
-	return false
-end
-
 _G.textExpander = hs.eventtap.new({
 	hs.eventtap.event.types.keyDown,
 	hs.eventtap.event.types.leftMouseDown,
@@ -53,7 +48,8 @@ _G.textExpander = hs.eventtap.new({
 		or flags.ctrl
 		or flags.alt
 	then
-		return resetBuffer()
+		buffer = ""
+		return false
 	end
 
 	local chars = event:getCharacters()

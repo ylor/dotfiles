@@ -4,8 +4,7 @@ function ShowClipboard()
     hs.eventtap.keyStroke({ "cmd" }, "space", 0)
     hs.timer.doAfter(0.1, function()
         hs.eventtap.keyStroke({ "cmd" }, "4", 0)
-    end
-    )
+    end)
 end
 
 _G.MouseScrollReverser = hs.eventtap.new({ hs.eventtap.event.types.scrollWheel }, function(e)

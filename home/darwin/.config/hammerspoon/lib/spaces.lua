@@ -25,16 +25,22 @@ function MoveWindowToSpaceByDrag(index)
 		return
 	end
 
-	-- Unified toolbars (Safari, Finder, Chrome tabs) put controls right next to
-	-- the traffic lights.
+	-- Grab the middle of the widest empty stretch of title bar. Apps put tabs,
+	-- buttons and titles there (Safari, Finder, Chrome, Claude), and pressing
+	-- one of those, or a dead spot beside one, doesn't start a window drag.
 	local grab = { x = zoom.x + zoom.w + 5, y = zoom.y + zoom.h / 2 }
 	local frame, pid = win:frame(), win:application():pid()
-	for x = grab.x, frame.x + frame.w - 20, 15 do
+	local start, widest = nil, -1
+	for x = grab.x, frame.x + frame.w - 20, 10 do
 		local el = hs.axuielement.systemElementAtPosition(x, grab.y)
 		local role = el and el:pid() == pid and el.AXRole
 		if role == "AXWindow" or role == "AXToolbar" or role == "AXUnknown" then
-			grab.x = x
-			break
+			start = start or x
+			if x - start > widest then
+				widest, grab.x = x - start, (start + x) / 2
+			end
+		else
+			start = nil
 		end
 	end
 	local mouse = hs.mouse.absolutePosition()

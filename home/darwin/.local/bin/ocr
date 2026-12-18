@@ -1,15 +1,30 @@
 #!/bin/sh
 # OCR a screen selection (or an image file) using macOS's built-in Vision framework.
-# Usage: ocr [image]   — prints text and copies it to the clipboard.
+# Usage: ocr [--notify] [image]   — prints text and copies it to the clipboard.
+#   --notify  also report the outcome as a macOS notification (for hotkeys).
+# Exit codes: 0 text found, 1 error or no text, 2 selection cancelled.
 set -e
+# GUI launchers (Hammerspoon) give no locale; without it pbcopy mangles non-ASCII.
+export LANG=en_US.UTF-8
+
+notify=
+[ "$1" = --notify ] && { notify=1; shift; }
+
+notify() { # title body
+  [ -n "$notify" ] || return 0
+  osascript -e 'on run argv' \
+    -e 'display notification (item 2 of argv) with title (item 1 of argv)' \
+    -e 'end run' "$1" "$2" >/dev/null 2>&1 || true
+}
 
 if [ -n "$1" ]; then
   img=$1
 else
-  img=$(mktemp -t ocr).png
-  trap 'rm -f "$img"' EXIT
-  screencapture -i "$img"
-  [ -s "$img" ] || exit 1 # selection cancelled
+  dir=$(mktemp -d -t ocr)
+  trap 'rm -rf "$dir"' EXIT
+  img=$dir/shot.png
+  screencapture -i "$img" || true # exit status on Esc isn't reliable; check the file
+  [ -s "$img" ] || exit 2           # selection cancelled
 fi
 
 text=$(osascript -l JavaScript - "$img" <<'EOF'
@@ -21,12 +36,24 @@ function run(argv) {
   if (!handler.performRequestsError($([req]), null)) throw 'OCR failed'
   const out = []
   const results = req.results
-  for (let i = 0; i < results.count; i++)
-    out.push(results.objectAtIndex(i).topCandidates(1).objectAtIndex(0).string.js)
+  for (let i = 0; i < results.count; i++) {
+    const c = results.objectAtIndex(i).topCandidates(1)
+    if (c.count) out.push(c.objectAtIndex(0).string.js)
+  }
   return out.join('\n')
 }
 EOF
-)
+) || {
+  notify "OCR failed" "Run ocr in a terminal to see the error."
+  exit 1
+}
 
+if [ -z "$text" ]; then
+  echo "ocr: no text found" >&2
+  # A capture without Screen Recording permission shows only the wallpaper.
+  notify "No text found" "Try a larger or sharper area. If this keeps happening, allow Hammerspoon in Privacy & Security > Screen Recording."
+  exit 1
+fi
 printf '%s\n' "$text"
 printf '%s' "$text" | pbcopy
+notify "Copied text" "$text"

@@ -27,7 +27,7 @@ function FinderJumpToFolder()
     hs.eventtap.keyStroke({ "cmd", "shift" }, "g", 0)
 end
 
-local scrollReverse = hs.eventtap.new({ hs.eventtap.event.types.otherMouseDown }, function(event)
+local mouseBackForward = hs.eventtap.new({ hs.eventtap.event.types.otherMouseDown }, function(event)
     local button = event:getProperty(hs.eventtap.event.properties.mouseEventButtonNumber)
 
     if button == 3 then
@@ -41,8 +41,8 @@ local scrollReverse = hs.eventtap.new({ hs.eventtap.event.types.otherMouseDown }
 end)
 
 _G.FinderModal = AppModal("Finder",
-    function() scrollReverse:start() end,
-    function() scrollReverse:stop() end)
+    function() mouseBackForward:start() end,
+    function() mouseBackForward:stop() end)
 
 -- Helium
 function HeliumSelectAll()
