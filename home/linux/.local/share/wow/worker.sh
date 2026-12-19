@@ -20,6 +20,8 @@ status() {
 }
 # An empty result marks a failed job as finished for the spinner.
 trap 'rm -f "$tmp/busy"; touch "$tmp/result"' EXIT
+# Busy from the start, so the spinner can name this addon while it is checked.
+status busy Checking
 
 if [ "$project" != local ]; then
     install_addon

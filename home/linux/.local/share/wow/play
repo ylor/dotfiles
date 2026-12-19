@@ -7,14 +7,26 @@ here=$(dirname "$0")
 synopsis='[play] [options]'
 about='Update addons, then launch WoW Forever through Battle.net.
 Without a terminal (as from the app launcher), output goes to
-~/.local/state/wow/play.log and failures show as desktop notifications.'
+~/.local/state/wow/play.log and progress and failures show as desktop notifications.'
 parse_args "$@"
 
 # Notifications are only for runs without a terminal, which have a log.
 log=
+send() { notify-send -a 'World of Warcraft: Forever' -i wowf-symbol "$@" 2>/dev/null; }
 notify() {
     [ -n "$log" ] || return 0
-    notify-send -a 'World of Warcraft: Forever' -i wowf-symbol "$1" "$2" >/dev/null 2>&1 || :
+    send "$@" >/dev/null || :
+}
+# Progress steps share one notification, which the outcome replaces (failure) or closes.
+note=0
+progress() {
+    [ -n "$log" ] || return 0
+    note=$(send -p -r "$note" "$@") || note=0
+}
+# shellcheck disable=SC2329 # Called from the EXIT trap.
+close_progress() {
+    [ "$note" -eq 0 ] || busctl --user call org.freedesktop.Notifications /org/freedesktop/Notifications \
+        org.freedesktop.Notifications CloseNotification u "$note" >/dev/null 2>&1 || :
 }
 if [ ! -t 2 ]; then
     log=${XDG_STATE_HOME:-$HOME/.local/state}/wow/play.log
@@ -22,13 +34,14 @@ if [ ! -t 2 ]; then
     exec >"$log" 2>&1
     # The last line of the log becomes the notification, so leave off the prefix.
     prog=
-    trap 'status=$?; [ "$status" -eq 0 ] || notify "WoW did not start" "$(tail -n 1 "$log")"' EXIT
+    trap 'if [ "$?" -eq 0 ]; then close_progress; else progress "WoW did not start" "$(tail -n 1 "$log")"; fi' EXIT
 fi
 # Taken now, before the addon update, so switching away during it doesn't change it.
 workspace=$(hyprctl activeworkspace -j 2>/dev/null | jq -r .id 2>/dev/null) || workspace=
 
 find_forever
 # Update addons first. A failure doesn't block the launch.
+progress 'Updating addons…'
 if ! sh "$here/up" --forever-dir "$forever"; then
     printf 'Addon update failed; launching anyway\n' >&2
     notify 'Some addons failed to update' "Launching anyway. Run wow up for details."
@@ -71,15 +84,16 @@ newest_log() { ls -t "$logs"/battle.net-*.log 2>/dev/null | head -n 1; }
 # not from an instance that only forwarded a command) then says it is shutting down.
 # shellcheck disable=SC2012
 main_log=$(ls -t "$logs"/battle.net-*.log 2>/dev/null |
-    while IFS= read -r log; do
-        grep -aq 'Leaving because another instance' "$log" || {
-            printf '%s\n' "$log"
+    while IFS= read -r bnet_log; do
+        grep -aq 'Leaving because another instance' "$bnet_log" || {
+            printf '%s\n' "$bnet_log"
             break
         }
     done)
 if pgrep -f 'Battle\.net\.exe' >/dev/null && [ -n "$main_log" ] &&
     grep -aq 'Shutting down GameController' "$main_log"; then
     printf 'Battle.net is stuck shutting down; restarting it\n' >&2
+    progress 'Restarting Battle.net…' 'It was stuck shutting down.'
     pkill -f 'Battle\.net\.exe' || :
     for _ in $(seq 50); do
         pgrep -f 'Battle\.net\.exe' >/dev/null || break
@@ -91,15 +105,16 @@ fi
 # A cold-started Battle.net ignores --exec, so start it, wait for its login,
 # then hand the launch to the running instance (the game needs it for -launcherlogin).
 if ! pgrep -f 'Battle\.net\.exe' >/dev/null; then
+    progress 'Starting Battle.net…' 'Waiting for login.'
     before=$(newest_log)
     "$@" >/dev/null 2>&1 &
     for _ in $(seq 600); do
         sleep 0.2
-        log=$(newest_log)
+        bnet_log=$(newest_log)
         # Login alone isn't enough: until WoW's versioning finishes, Battle.net drops --exec.
         # Versioning is logged after login, so it alone means both are done.
-        [ "$log" != "$before" ] || continue
-        grep -aq 'Game finished versioning wowf' "$log" && break
+        [ "$bnet_log" != "$before" ] || continue
+        grep -aq 'Game finished versioning wowf' "$bnet_log" && break
     done
 fi
 
@@ -108,6 +123,7 @@ fi
 # running isn't taken for this launch: only a newest Wow.exe that wasn't newest before counts.
 newest_game() { pgrep -nf '_forever_.Wow\.exe' || true; }
 old_game=$(newest_game)
+progress 'Launching WoW…'
 for attempt in 1 2; do
     "$@" --exec='launch WoWF' >/dev/null 2>&1 &
     for _ in $(seq 300); do

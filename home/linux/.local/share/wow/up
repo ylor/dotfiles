@@ -18,29 +18,38 @@ trap 'rm -rf "$tmp"' EXIT
 export tmp addons_dir manifest
 manifest_rows "$manifest" >"$tmp/jobs"
 
-# A dim spinner (gum's default dot frames), one turn a second. The text stays
-# on one addon until it is done and changes at most once a second, so it can
-# be read instead of flickering.
+# A dim spinner (gum's default dot frames), one turn a second, led by what is
+# happening now: "Downloading Baganator · 5 of 32". The text stays on one addon
+# until it is done and changes at most once a second, so it can be read
+# instead of flickering. Before any addon is busy it reads "Updating addons".
 spin() {
     cols=$(tput cols 2>/dev/null || echo 80)
     verb=Updating
     [ "$check" -eq 0 ] || verb=Checking
     shown=
     while :; do
-        if [ -z "$shown" ] || [ ! -f "$tmp/$shown/busy" ]; then
-            set -- "$tmp"/*/busy
-            shown=
-            [ ! -f "$1" ] || shown=${1%/busy}
-            shown=${shown##*/}
-        fi
-        activity=
-        [ -z "$shown" ] || read -r _ activity 2>/dev/null <"$tmp/$shown/busy" || :
+        # Move on from a finished addon only here, once a turn.
+        [ -z "$shown" ] || [ -f "$tmp/$shown/busy" ] || shown=
+        label="$verb addons"
         for frame in ⣾ ⣽ ⣻ ⢿ ⡿ ⣟ ⣯ ⣷; do
+            # Name an addon as soon as one is busy, without waiting for the next turn.
+            if [ -z "$shown" ] || [ "$frame" = ⣾ ]; then
+                if [ -z "$shown" ]; then
+                    set -- "$tmp"/*/busy
+                    [ ! -f "$1" ] || shown=${1%/busy}
+                    shown=${shown##*/}
+                fi
+                # A worker's busy line is "<addon> <Step> [detail]"; only the step is shown.
+                step=
+                [ -z "$shown" ] || read -r _ step _ 2>/dev/null <"$tmp/$shown/busy" || :
+                label="$verb addons"
+                [ -z "$shown" ] || label="${step:-$verb} $shown"
+            fi
             set -- "$tmp"/*/result
             done_count=0
             [ ! -f "$1" ] || done_count=$#
             printf '\r\033[K\033[2m%.*s\033[0m' "$((cols - 1))" \
-                "$frame $verb addons $done_count/$total${activity:+ · $activity}"
+                "$frame $label · $done_count of $total"
             sleep 0.125
         done
     done

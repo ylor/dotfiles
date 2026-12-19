@@ -60,7 +60,7 @@ declares_interface() {
 }
 
 download() {
-    status busy "downloading ${url##*/}"
+    status busy "Downloading ${url##*/}"
     fetch "$url" -o "$tmp/addon.zip"
     unzip -Z1 "$tmp/addon.zip" >"$tmp/files"
 }
@@ -110,7 +110,7 @@ install_addon() {
     latest=${latest:-file ${release%% *}}
 
     if [ "$installed" != "$latest" ]; then
-        status busy "installing $latest"
+        status busy "Installing $latest"
         unpack
     fi
     rm -f "$tmp/addon.zip"
