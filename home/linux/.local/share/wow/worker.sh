@@ -1,8 +1,8 @@
 # One wow up job. xargs passes the dry-run flag and one validated manifest row.
 set -eu
 here=$(dirname "$0")
-# shellcheck source=install.sh
-. "$here/install.sh"
+# shellcheck source=lib.sh
+. "$here/lib.sh"
 # up shows these errors beside the addon's name, so they need no prefix.
 prog=
 check=$1
@@ -28,14 +28,15 @@ if [ "$project" != local ]; then
     exit 0
 fi
 
-src=${XDG_DATA_HOME:-$HOME/.local/share}/wow-addons/$addon
+src=$here/addons/$addon
 dest=$addons_dir/$addon
 declares_interface "$src/$addon.toc" || fail "$addon: expected Interface $interface"
 [ ! -L "$dest" ] || fail "Refusing to sync into symlink: $dest"
 fresh=0
 [ -d "$dest" ] || fresh=1
-# Follow symlinks into the dotfiles. Use the same comparison for checks and syncs.
-set -- -aLc --delete --itemize-changes
+# Follow symlinks into the dotfiles. Compare contents, not folder times, which relinking resets.
+# Use the same comparison for checks and syncs.
+set -- -aLcO --delete --itemize-changes
 [ "$check" -eq 0 ] || set -- "$@" --dry-run
 changes=$(rsync "$@" -- "$src/" "$dest/")
 version=$(toc_field "$src/$addon.toc" Version)

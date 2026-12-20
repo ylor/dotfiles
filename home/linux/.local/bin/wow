@@ -43,11 +43,11 @@ case "${1:-}" in
         shift
         ;;
 esac
+# Commands are the lowercase files in share/wow; lib.sh, addons.json and the like aren't.
+cmds=$here/../share/wow
 case "$cmd" in
-    play | up | add | rm | ls | toons) ;;
-    *)
-        printf "wow: unknown command '%s'\nRun 'wow --help' for usage.\n" "$cmd" >&2
-        exit 2
-        ;;
+    *[!a-z]*) ;;
+    *) [ ! -f "$cmds/$cmd" ] || exec sh "$cmds/$cmd" "$@" ;;
 esac
-exec sh "$here/../share/wow/$cmd" "$@"
+printf "wow: unknown command '%s'\nRun 'wow --help' for usage.\n" "$cmd" >&2
+exit 2

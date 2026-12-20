@@ -90,7 +90,7 @@
     "position": "top"
   },
   "dock": {
-    "background": "auto",
+    "background": "glassy",
     "pinned": [
       "folio",
       "com.mitchellh.ghostty",

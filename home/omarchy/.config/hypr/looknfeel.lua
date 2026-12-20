@@ -93,7 +93,7 @@ local function fit_columns(early)
 end
 
 hl.on("window.open_early", function() fit_columns(true) end)
-for _, event in ipairs({ "window.open", "window.destroy", "window.move_to_workspace", "workspace.active" }) do
+for _, event in ipairs({ "window.open", "window.destroy", "window.move_to_workspace" }) do
   hl.on(event, function() fit_columns(false) end)
 end
 

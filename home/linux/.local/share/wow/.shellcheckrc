@@ -1,5 +1,4 @@
-# Variables set by lib.sh and install.sh (forever, arg, check) look unassigned in the commands.
+# Commands source lib.sh; follow it so its variables count as assigned.
 source-path=SCRIPTDIR
 external-sources=true
-disable=SC2154
 shell=sh

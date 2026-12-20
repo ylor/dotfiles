@@ -1,8 +1,8 @@
 # wow up: check or update enabled addons in parallel.
 set -eu
 here=$(dirname "$0")
-# shellcheck source=install.sh
-. "$here/install.sh"
+# shellcheck source=lib.sh
+. "$here/lib.sh"
 synopsis='up [options]'
 about='Install and update the addons listed in addons.json.
 Run /reload in game to load updated addons. Addon settings are kept.'

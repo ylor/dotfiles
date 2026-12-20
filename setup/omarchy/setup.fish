@@ -5,7 +5,8 @@ command -q ladybird; or omarchy install browser ladybird; or return $status
 command -q zen-browser; or omarchy default browser --install zen
 command -q trash; or omarchy pkg add trash-cli
 omarchy pkg add lact; or return $status
-omarchy pkg aur add ttf-geist-serif ttf-katagami; or return $status
+omarchy pkg add inter-font ttf-ibm-plex; or return $status
+omarchy pkg aur add ttf-literata ttf-katagami; or return $status
 command -q rex; or curl -fsSL https://pkgs.superlogical.com/rex/install.sh | sh; or return $status
 # command -q flea; or omarchy pkg add flea && flea --default >/dev/null
 # flea --ui-state | string match -q '*"keys": "mac"*'; or flea --ui-state '{"keys":"mac"}' >/dev/null; or return $status
@@ -31,6 +32,16 @@ if test "$content" != "$(cat $rule 2>/dev/null)"
     echo $content | sudo tee $rule >/dev/null; or return
     sudo udevadm control --reload-rules; or return
     sudo udevadm trigger --action=add --subsystem-match=usb; or return
+end
+
+# Let the desktop session's browser configure the NuPhy keyboard (19f5) at nuphy.io over WebHID.
+# Sorted before 73-seat-late.rules so uaccess grants the active session access.
+set rule /etc/udev/rules.d/62-nuphy-hidraw.rules
+set content 'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="19f5", MODE="0660", TAG+="uaccess"'
+if test "$content" != "$(cat $rule 2>/dev/null)"
+    echo $content | sudo tee $rule >/dev/null; or return
+    sudo udevadm control --reload-rules; or return
+    sudo udevadm trigger --action=add --subsystem-match=hidraw; or return
 end
 
 # CURRENT SESSION
